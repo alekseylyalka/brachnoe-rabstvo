@@ -103,6 +103,7 @@
   const ui = Object.fromEntries([
     "overlay","headline","description","eyebrow","primary","primary-label","secondary","results",
     "main-menu","menu-play","menu-story","menu-collection","collection","menu-ost","menu-settings",
+    "beta","beta-key","beta-countdown","menu-countdown","release-at",
     "story","warning","warning-continue","ost","ost-tracks","ost-sound","settings","settings-guide","settings-sound",
     "difficulty","difficulty-easy","difficulty-hard",
     "runner-pause","runner-guide","runner-controls","pause-resume","pause-restart","pause-menu",
@@ -147,6 +148,12 @@
   let garden = false;
   let runEarningsKopecks = 0;
   let capitalKopecks = 0;
+  const releaseAt = Date.parse(ui["release-at"].dateTime);
+  let released = false;
+  let releaseTimer;
+  let betaUnlocked = false;
+  const canPlay = () => released || betaUnlocked || Date.now() >= releaseAt;
+  const releaseButtons = [ui["menu-settings"],ui["menu-collection"],ui["menu-ost"]];
   let adminUnlocked = false;
   let unlimitedGarage = false;
   const adminForms = [...document.querySelectorAll("[data-admin-key]")];
@@ -155,7 +162,7 @@
   const acquiredVehicles = new Set();
   let selectedVehicle = null;
   let inspectedVehicle = escapeVehicles.at(-1);
-  const previewOnly = new URLSearchParams(location.search).get("preview") === "trucks";
+  const previewOnly = Date.now() >= releaseAt && new URLSearchParams(location.search).get("preview") === "trucks";
   const progress = new WeddingProgress({
     readLocal,writeLocal,recordUnit:noteValue*100,
     onChange:() => {
@@ -587,6 +594,7 @@
   }
 
   function enterParking() {
+    if (!canPlay()) return;
     setMode("parking");
     ui["parking-heading"].focus({preventScroll:true});
   }
@@ -825,6 +833,7 @@
   }
 
   async function begin(fromGarden = false) {
+    if (!canPlay()) return;
     const ticket = ++processTicket;
     pauseMusic();
     if (audio.error) audio.load();
@@ -1593,6 +1602,7 @@
     }
   });
   function enterCampus(time,passes) {
+    if (!canPlay()) return;
     ++processTicket;
     pauseMusic();
     clearPortal();
@@ -1613,7 +1623,7 @@
 
   const drive = new WeddingDrive({scene,track:byId("drive-track"),root:byId("drive"),fade:driveFade,
     caught:byId("drive-caught"),onCaught:()=>begin(),onCampus:enterCampus,
-    onMainMenu:returnToMenu,canTeleport:()=>adminUnlocked,
+    onMainMenu:returnToMenu,canTeleport:()=>canPlay() && adminUnlocked,
     onEnter:()=>setMode("driving"),onExit:()=>{
       renderGarage();
       setMode("garage");
@@ -1631,16 +1641,18 @@
     });
   }
 
-  for (const form of adminForms) {
+  function bindKeyForm(form,canSubmit,onSuccess) {
     const field = form.elements.key;
     const status = form.querySelector("output");
-    field.addEventListener("input",() => {
+    const clearError = () => {
       field.removeAttribute("aria-invalid");
       status.textContent = "";
-    });
+    };
+    form.addEventListener("reset",clearError);
+    field.addEventListener("input",clearError);
     form.addEventListener("submit",event => {
       event.preventDefault();
-      if (adminUnlocked) return;
+      if (!canSubmit()) return;
       const correct = field.value.trim() === "60225";
       form.reset();
       if (!correct) {
@@ -1649,6 +1661,11 @@
         field.focus();
         return;
       }
+      onSuccess();
+    });
+  }
+  for (const form of adminForms) {
+    bindKeyForm(form,() => canPlay() && !adminUnlocked,() => {
       adminUnlocked = true;
       unlimitedGarage = readLocal("unlimited-garage",false) === true;
       for (const input of capitalToggles) input.checked = unlimitedGarage;
@@ -1661,6 +1678,7 @@
   const guideHome = ui["runner-guide"].parentElement;
   const restoreRunnerGuide = () => guideHome.insertBefore(ui["runner-guide"],guideHome.lastElementChild);
   ui["menu-settings"].addEventListener("click",() => {
+    if (!released) return;
     ui["settings-guide"].append(ui["runner-guide"]);
     ui.settings.showModal();
   });
@@ -1669,7 +1687,7 @@
   });
 
   function chooseTeleport(time) {
-    if (!adminUnlocked) return;
+    if (!canPlay() || !adminUnlocked) return;
     if (mode === "paused") {
       if (time === undefined) enterCampus();
       else teleport(time,time === trackDuration);
@@ -1715,6 +1733,7 @@
   });
 
   ui["menu-ost"].addEventListener("click",() => {
+    if (!released) return;
     menuAudio.pause();
     ui.ost.showModal();
   });
@@ -1732,19 +1751,59 @@
   });
   window.addEventListener("click",playMenuMusic);
 
-  const openWarning = () => ui.warning.showModal();
+  function updateReleaseMenu() {
+    if (released) return;
+    clearTimeout(releaseTimer);
+    const remaining = releaseAt - Date.now();
+    if (remaining <= 0) {
+      released = true;
+      ui["main-menu"].classList.remove("before-release");
+      ui["menu-countdown"].hidden = true;
+      for (const button of releaseButtons) button.disabled = false;
+      if (ui.beta.open) ui.beta.close();
+      return;
+    }
+    const seconds = Math.ceil(remaining/1000);
+    const days = Math.floor(seconds/86400);
+    const hours = Math.floor(seconds/3600)%24;
+    const minutes = Math.floor(seconds/60)%60;
+    const clock = [hours,minutes,seconds%60].map(value => String(value).padStart(2,"0")).join(":");
+    const countdown = days ? `${days} д ${clock}` : clock;
+    setText(ui["menu-countdown"],countdown);
+    setText(ui["beta-countdown"],countdown);
+    releaseTimer = setTimeout(updateReleaseMenu,remaining%1000 || 1000);
+  }
+
+  function startFromMenu() {
+    if (mode !== "menu") return;
+    updateReleaseMenu();
+    if (canPlay()) ui.warning.showModal();
+    else ui.beta.showModal();
+  }
+
   function openDifficulty(fromGarden = false) {
+    if (!canPlay()) return;
     difficultyFromGarden = fromGarden;
     ui.difficulty.showModal();
   }
-  ui["menu-play"].addEventListener("click",openWarning);
+  bindKeyForm(ui["beta-key"],() => ui.beta.open && !released,() => {
+    betaUnlocked = true;
+    ui.beta.close();
+    startFromMenu();
+  });
+  ui.beta.addEventListener("close",() => {
+    if (!ui.beta.open) ui["beta-key"].reset();
+  });
+  ui["menu-play"].addEventListener("click",startFromMenu);
   ui["menu-collection"].addEventListener("click",() => {
+    if (!released) return;
     collection.open();
     progress.synchronize();
   });
   ui["menu-story"].addEventListener("click",() => ui.story.showModal());
   ui.story.addEventListener("close",() => { ui.story.querySelector(".story-scroll").scrollTop = 0; });
   ui["warning-continue"].addEventListener("click",() => {
+    if (!ui.warning.open) return;
     ui.warning.close();
     openDifficulty();
   });
@@ -1832,6 +1891,7 @@
     }
   });
   document.addEventListener("visibilitychange",() => {
+    if (!document.hidden) updateReleaseMenu();
     if (mode === "menu") {
       if (document.hidden) {
         menuAudio.pause();
@@ -1853,6 +1913,8 @@
     }
     if (document.hidden) pause();
   });
+  window.addEventListener("pageshow",updateReleaseMenu);
+  window.addEventListener("focus",updateReleaseMenu);
 
   ui.help.addEventListener("click",() => {
     if (mode === "playing") pause();
@@ -1860,7 +1922,8 @@
   });
   const keys = {ArrowLeft:"left",KeyA:"left",ArrowRight:"right",KeyD:"right",ArrowUp:"up",KeyW:"up",ArrowDown:"down",KeyS:"down"};
   window.addEventListener("keydown",event => {
-    if (ui.warning.open || ui.difficulty.open || ui.story.open || ui.ost.open || ui.settings.open ||
+    if (ui.beta.open || ui.warning.open || ui.difficulty.open || ui.story.open || ui.ost.open ||
+        ui.settings.open || ui.collection.open ||
         event.target.closest?.("input") || event.altKey || event.ctrlKey || event.metaKey) return;
     if (mode === "driving") {
       drive.keydown(event);
@@ -1882,7 +1945,7 @@
       event.preventDefault();
       if (event.repeat) return;
       if (mode === "paused") resume();
-      else if (mode === "menu") openWarning();
+      else if (mode === "menu") startFromMenu();
       else begin();
     }
   });
@@ -2010,6 +2073,7 @@
   },{once:true});
   connectTelegramProgress();
   updateSound();
+  updateReleaseMenu();
   if (previewOnly) {
     garden = true;
     resetMotion(trackDuration,0);

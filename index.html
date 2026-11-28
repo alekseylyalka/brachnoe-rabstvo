@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#2b1218">
   <meta name="description" content="Браузерный раннер. Пробегите из свадебного зала в сад под свадебный трек.">
   <title>БРАЧНОЕ РАБСТВО</title>
-  <link rel="stylesheet" href="style.css?v=collection">
+  <link rel="stylesheet" href="style.css?v=beta-release">
   <script id="telegram-web-app" src="https://telegram.org/js/telegram-web-app.js?65" async></script>
   <script src="models.js?v=wedding-limo" defer></script>
   <script src="gallery.js?v=airship-posters" defer></script>
@@ -19,7 +19,7 @@
   <script src="campus-dorm.js?v=seven-questions" defer></script>
   <script src="campus-interior.js?v=seven-questions" defer></script>
   <script src="campus-quiz.js?v=collection" defer></script>
-  <script src="game.js?v=hood-hud" defer></script>
+  <script src="game.js?v=beta-release" defer></script>
 </head>
 <body>
   <main class="shell">
@@ -65,18 +65,20 @@
           <div class="fine-readout"><span>Капитал</span><output id="fine-capital" aria-live="off"></output></div>
           <span>Игра продолжится через</span><b id="fine-count">3</b></div>
       </div>
-      <section id="main-menu" class="main-menu" aria-labelledby="menu-title">
+      <section id="main-menu" class="main-menu before-release" aria-labelledby="menu-title">
         <header class="menu-heading">
           <h1 id="menu-title">БРАЧНОЕ<br>РАБСТВО</h1>
           <p>основано на реальных событиях</p>
         </header>
         <div class="menu-actions">
-          <button id="menu-play" class="primary wedding-primary" type="button" aria-haspopup="dialog">ИГРАТЬ</button>
+          <button id="menu-play" class="primary wedding-primary" type="button" aria-haspopup="dialog">
+            <span>ИГРАТЬ</span><span id="menu-countdown" role="timer"></span>
+          </button>
           <button id="menu-story" class="secondary wedding-secondary" type="button" aria-haspopup="dialog">ПРЕДЫСТОРИЯ</button>
-          <button id="menu-collection" class="secondary wedding-secondary" type="button" aria-haspopup="dialog">КОЛЛЕКЦИЯ КАРТИН</button>
+          <button id="menu-collection" class="secondary wedding-secondary" type="button" aria-haspopup="dialog" disabled>КОЛЛЕКЦИЯ КАРТИН</button>
           <div class="menu-extras">
-            <button id="menu-ost" class="secondary wedding-secondary" type="button" aria-haspopup="dialog">OST (МУЗЫКА ИЗ ИГРЫ)</button>
-            <button id="menu-settings" class="secondary wedding-secondary" type="button" aria-haspopup="dialog">НАСТРОЙКИ</button>
+            <button id="menu-ost" class="secondary wedding-secondary" type="button" aria-haspopup="dialog" disabled>OST (МУЗЫКА ИЗ ИГРЫ)</button>
+            <button id="menu-settings" class="secondary wedding-secondary" type="button" aria-haspopup="dialog" disabled>НАСТРОЙКИ</button>
           </div>
         </div>
         <footer class="menu-notice">ИГРА С ЛОКАЛЬНЫМ ЮМОРОМ. МЫ НЕ ПОДДЕРЖИВАЕМ ВСЕ, ЧТО В НЕЙ ЕСТЬ</footer>
@@ -357,6 +359,19 @@
     <div id="collection-grid" class="collection-scroll" role="region" tabindex="0">
       <div class="collection-grid"></div>
     </div>
+  </dialog>
+  <dialog id="beta" class="wedding-dialog wedding-panel" aria-labelledby="beta-title" aria-describedby="beta-date">
+    <header class="dialog-heading">
+      <h2 id="beta-title" class="wedding-heading">Бета-тест. Доступ по ключу администратора</h2>
+      <form method="dialog"><button class="icon-btn dialog-close" aria-label="Закрыть" type="submit" autofocus>×</button></form>
+    </header>
+    <p id="beta-date">Общий доступ <time id="release-at" datetime="2026-12-01T00:00:00+03:00">1.12.2026</time></p>
+    <p id="beta-countdown" role="timer"></p>
+    <form id="beta-key" class="admin-key">
+      <label>Ключ администратора<input type="password" name="key" inputmode="numeric" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="beta-key-status" required></label>
+      <button class="primary wedding-primary" type="submit">Войти</button>
+      <output id="beta-key-status" role="status"></output>
+    </form>
   </dialog>
   <dialog id="warning" class="wedding-dialog wedding-panel" aria-labelledby="warning-title" aria-describedby="warning-text">
     <h2 id="warning-title" class="wedding-heading">ВАЖНО</h2>
