@@ -34,7 +34,10 @@ window.WeddingGallery = (() => {
   const mapPaintings = mapGroups.flatMap(group => group.paintings);
   const paintings = new Set(groups.flatMap(group => group.paintings));
   const developers = groups.find(group => group.key==="developers").paintings;
-  const source = id => `assets/collection/${id}.webp`;
+  const imageFiles = Object.fromEntries(groups.flatMap(({key,paintings}) =>
+    paintings.map((id,index)=>[id,`${key}-${String(index+1).padStart(2,"0")}.webp`])
+  ));
+  const source = id => `assets/gallery/${imageFiles[id]}`;
   const describe = id => {
     const group = groups.find(item => item.paintings.includes(id));
     return `Картина №${group.paintings.indexOf(id)+1} · ${group.label}`;

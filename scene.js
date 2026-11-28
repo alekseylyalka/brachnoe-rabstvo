@@ -66,9 +66,9 @@ window.WeddingScene = class WeddingScene {
     this.lampGlow = this.makeLampGlow();
     this.hallLight = this.makeHallLight();
     this.heavenCloud = this.makeHeavenCloud();
-    const skyPhoto = new Image();
-    skyPhoto.onload = () => { this.heavenPortrait = this.makeHeavenPortrait(skyPhoto); };
-    skyPhoto.src = "assets/heaven-sky.jpg?v=heaven-3";
+    const skyArtwork = new Image();
+    skyArtwork.onload = () => { this.heavenPortrait = this.makeHeavenPortrait(skyArtwork); };
+    skyArtwork.src = "assets/gallery/developers-04.webp";
     this.sausage = this.makeSausage();
     this.wallOrnaments = [this.makeWallOrnament(false),this.makeWallOrnament(true)];
     this.guestSprites = [

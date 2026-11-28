@@ -83,8 +83,8 @@
   };
   const multiplierLabel = "Множитель капусты";
   const guestMessages = [
-    ["Женись КОНСТАНТИН", "Хороша невестка, сынок!", "Маткапитал трать с умом!"],
-    ["Сына остановись и поучи билеты!", "Дима в штаны не нагадь!", "Сынок ты опять прогулял Гауманку?"]
+    ["Женись давай!", "Хороша невестка, сынок!", "Маткапитал трать с умом!"],
+    ["Сына остановись и поучи билеты!", "Сынок, в штаны не нагадь!", "Сынок ты опять прогулял Гауманку?"]
   ];
   const brideMessages = [
     "ЖЕНИСЬ НА МНЕ!",
@@ -1641,23 +1641,36 @@
     });
   }
 
+  const adminKeyDigest = "627acbcd1ebe830ad2107c1ff24ebbefe7237670512f190f192d8974242efe17";
+
+  async function matchesAdminKey(key) {
+    if (!/^\d{24}$/.test(key)) return false;
+    const digest = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(key));
+    const hex = Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
+    return hex === adminKeyDigest;
+  }
+
   function bindKeyForm(form,canSubmit,onSuccess) {
     const field = form.elements.key;
     const status = form.querySelector("output");
+    let verification = 0;
     const clearError = () => {
+      verification++;
       field.removeAttribute("aria-invalid");
       status.textContent = "";
     };
     form.addEventListener("reset",clearError);
     field.addEventListener("input",clearError);
-    form.addEventListener("submit",event => {
+    form.addEventListener("submit",async event => {
       event.preventDefault();
       if (!canSubmit()) return;
-      const correct = field.value.trim() === "60225";
+      const request = ++verification;
+      const correct = await matchesAdminKey(field.value.trim()).catch(() => null);
+      if (request!==verification || !canSubmit()) return;
       form.reset();
       if (!correct) {
         field.setAttribute("aria-invalid","true");
-        status.textContent = "Неверный ключ";
+        status.textContent = correct===null ? "Проверка ключа недоступна" : "Неверный ключ";
         field.focus();
         return;
       }
