@@ -1641,11 +1641,14 @@
     });
   }
 
-  const adminKeyDigest = "627acbcd1ebe830ad2107c1ff24ebbefe7237670512f190f192d8974242efe17";
+  const adminKeyDigest = "a3be208c40ceb6d8bdc5f011570b8e320953b462a6a0dc2638425a662927bbbf";
+  const adminKeySalt = Uint8Array.from(atob("BzJ093B4yGhJX258qExVJg=="),character=>character.charCodeAt(0));
 
   async function matchesAdminKey(key) {
-    if (!/^\d{24}$/.test(key)) return false;
-    const digest = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(key));
+    if (!/^\d{6}$/.test(key)) return false;
+    const algorithm = {name:"PBKDF2",hash:"SHA-256",salt:adminKeySalt,iterations:600_000};
+    const material = await crypto.subtle.importKey("raw",new TextEncoder().encode(key),algorithm.name,false,["deriveBits"]);
+    const digest = await crypto.subtle.deriveBits(algorithm,material,256);
     const hex = Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,"0")).join("");
     return hex === adminKeyDigest;
   }
