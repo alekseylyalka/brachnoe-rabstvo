@@ -1780,11 +1780,9 @@
       return;
     }
     const seconds = Math.ceil(remaining/1000);
-    const days = Math.floor(seconds/86400);
-    const hours = Math.floor(seconds/3600)%24;
+    const hours = Math.floor(seconds/3600);
     const minutes = Math.floor(seconds/60)%60;
-    const clock = [hours,minutes,seconds%60].map(value => String(value).padStart(2,"0")).join(":");
-    const countdown = days ? `${days} д ${clock}` : clock;
+    const countdown = [hours,minutes,seconds%60].map(value => String(value).padStart(2,"0")).join(":");
     setText(ui["menu-countdown"],countdown);
     setText(ui["beta-countdown"],countdown);
     releaseTimer = setTimeout(updateReleaseMenu,remaining%1000 || 1000);
