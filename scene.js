@@ -70,7 +70,6 @@ window.WeddingScene = class WeddingScene {
     skyPhoto.onload = () => { this.heavenPortrait = this.makeHeavenPortrait(skyPhoto); };
     skyPhoto.src = "assets/heaven-sky.jpg?v=heaven-3";
     this.sausage = this.makeSausage();
-    this.wallOrnaments = [this.makeWallOrnament(false),this.makeWallOrnament(true)];
     this.guestSprites = [
       `M 113,117 Q 102,96 109,77 L 117,68 C 123,7 201,13 199,66 Q 202,107 177,131 L 174,146 Q 202,150 232,162 C
        258,170 270,207 277,250 Q 289,310 284,350 L 285,388 Q 307,456 277,485 L 262,501 253,495 252,472 249,504 Q
@@ -521,14 +520,12 @@ window.WeddingScene = class WeddingScene {
     }
   }
 
-  hallPainting(z,side,id) {
-    const painting = this.paintings.get(id);
-    if (painting) this.wallArtwork(painting.frame,z,side,5.40,3.35,12.8,{id,border:painting.border});
-  }
-
   gardenAirship(flights,time,dusk) {
     const pass = flights.find(({start,end})=>time>=start && time<end);
     if (!pass) return;
+    const id = this.photos.has(pass.image) ? pass.image : this.photos.keys().next().value;
+    if (!id) return;
+    const image = this.photos.get(id);
     const {w,h,ctx:g} = this;
     const progress = (time-pass.start)/(pass.end-pass.start);
     const wave = progress*Math.PI*2;
@@ -537,7 +534,6 @@ window.WeddingScene = class WeddingScene {
     const span = 43+w*this.depth(altitude,177)/(2*this.fx);
     const [x,projectedY] = this.project(span*pass.side*(2*progress-1),altitude,z);
     const [light,mid,shadow] = WeddingScene.airshipColors[pass.style];
-    const image = this.photos.get(pass.image);
     const hull = WeddingScene.airshipHull;
     const scale = Math.min(1.48,w*.00175,h*.00225,this.fx*.23/this.depth(altitude,z));
     // Leave room for the whole suspended poster above the tops of the garden arches.
@@ -586,7 +582,7 @@ window.WeddingScene = class WeddingScene {
     g.stroke(hull);
     g.restore();
 
-    if (image) this.airshipPoster(image,pass.side*Math.sin(wave*2.45+.4),verticalScale/scale,pass.image);
+    this.airshipPoster(image,pass.side*Math.sin(wave*2.45+.4),verticalScale/scale,id);
     g.restore();
   }
 
@@ -625,17 +621,20 @@ window.WeddingScene = class WeddingScene {
     for (const side of [-1,1]) this.ellipse(side*(half-4),0,2.5,2.5,"#f5cc85");
   }
 
-  wallArtwork(sprite,z,side,centerY,maxHeight,maxLength,painting=null) {
-    const opacity = this.distanceVisibility(z,painting?54:42,painting?82:65);
+  hallPainting(z,side,id) {
+    const painting = this.paintings.get(id);
+    if (!painting) return;
+    const {frame:sprite,border} = painting;
+    const opacity = this.distanceVisibility(z,54,82);
     if (!opacity) return;
     // Set the proportions for the point where a wall piece fills the side of the view.
     const squeeze = Math.max(1,this.h*.88/this.w);
     const wall = WeddingScene.hallWall;
     const ratio = sprite.width/sprite.height*2.82*squeeze;
-    const height = Math.min(maxHeight,maxLength/ratio);
+    const height = Math.min(3.75,14.2/ratio);
     const half = height*ratio/2;
-    const top = centerY+height/2;
-    const bottom = centerY-height/2;
+    const top = 5.30+height/2;
+    const bottom = 5.30-height/2;
     const wallX = side*(wall-.045);
     // Clip the near edge to the viewport. The far end stays visible as the frame passes by.
     const space = side<0 ? this.cx : this.w-this.cx;
@@ -652,13 +651,11 @@ window.WeddingScene = class WeddingScene {
     const g = this.ctx;
     g.save();
     g.globalAlpha *= opacity;
-    if (painting) {
-      this.face(corners.map(([,y,depth])=>[side*wall,y-.075,depth-.09]),"#33252662");
-      if (!cut) {
-        const edge = side>0 ? 1 : 0;
-        this.face([corners[edge],corners[3-edge],
-          [side*wall,...corners[3-edge].slice(1)],[side*wall,...corners[edge].slice(1)]],"#522b20");
-      }
+    this.face(corners.map(([,y,depth])=>[side*wall,y-.075,depth-.09]),"#33252662");
+    if (!cut) {
+      const edge = side>0 ? 1 : 0;
+      this.face([corners[edge],corners[3-edge],
+        [side*wall,...corners[3-edge].slice(1)],[side*wall,...corners[edge].slice(1)]],"#522b20");
     }
 
     // Project short strips of the texture along the wall plane.
@@ -697,15 +694,15 @@ window.WeddingScene = class WeddingScene {
       ax=bx; ay=by;
       cx=dx; cy=dy;
     }
-    if (painting && this.watchPaintings) {
+    if (this.watchPaintings) {
       // Project the artwork inside the wooden frame using the same wall plane as the texture.
-      const inset = painting.border/sprite.width;
-      const topImage = top-height*painting.border/sprite.height;
-      const bottomImage = bottom+height*painting.border/sprite.height;
+      const inset = border/sprite.width;
+      const topImage = top-height*border/sprite.height;
+      const bottomImage = bottom+height*border/sprite.height;
       const picture = [point(inset,topImage),point(1-inset,topImage),
         point(1-inset,bottomImage),point(inset,bottomImage)];
       if (picture.every(([,y,depth])=>this.depth(y,depth)>.7)) {
-        this.observePainting(painting.id,picture.map(corner=>this.project(...corner)));
+        this.observePainting(id,picture.map(corner=>this.project(...corner)));
       }
     }
     g.restore();
@@ -1247,72 +1244,6 @@ window.WeddingScene = class WeddingScene {
     this.ctx.drawImage(this.hallFlowers[variant],px-w/2,py-h/2,w,h);
   }
 
-  makeWallOrnament(rose) {
-    const sprite = document.createElement("canvas");
-    sprite.width = 360;
-    sprite.height = 263;
-    const g = sprite.getContext("2d");
-    const ribbon = g.createLinearGradient(0,38,0,232);
-    ribbon.addColorStop(0,rose?"#ffd3bd":"#ffebe0");
-    ribbon.addColorStop(.44,rose?"#de7181":"#f29a9f");
-    ribbon.addColorStop(1,rose?"#a83e5d":"#bd506c");
-    g.save();
-    for (const side of [-1,1]) {
-      g.save();
-      g.translate(180,62);
-      g.scale(side,1);
-      const streamer = new Path2D("M 0,0 C 58,-22 121,8 111,46 C 105,67 69,53 49,34 C 67,68 100,109 105,168 L 80,150 L 67,174 C 65,115 22,62 0,18 Z");
-      g.translate(3,5);
-      g.fillStyle = "#502f3550";
-      g.fill(streamer);
-      g.translate(-3,-5);
-      g.fillStyle = ribbon;
-      g.fill(streamer);
-      g.strokeStyle = "#ffddbd9c";
-      g.lineWidth = 2;
-      g.stroke(new Path2D("M 6,4 C 55,-6 103,8 105,35 M 44,43 C 61,71 83,108 90,141"));
-      g.restore();
-    }
-    const gold = g.createLinearGradient(120,96,230,237);
-    gold.addColorStop(0,"#ffedb2");
-    gold.addColorStop(.38,"#db9d42");
-    gold.addColorStop(.60,"#ffdd87");
-    gold.addColorStop(1,"#a25c31");
-    for (const side of [-1,1]) {
-      g.beginPath();
-      g.ellipse(180+side*31,164,47,62,side*.24,0,Math.PI*2);
-      g.lineWidth = 14;
-      g.strokeStyle = "#50302272";
-      g.stroke();
-      g.lineWidth = 10;
-      g.strokeStyle = gold;
-      g.stroke();
-    }
-    for (const side of [-1,1]) {
-      g.save();
-      g.translate(180,73);
-      g.scale(side,1);
-      g.strokeStyle = "#335c48";
-      g.lineWidth = 3.5;
-      g.stroke(new Path2D("M 0,16 Q 88,-4 166,-50"));
-      for (let i=0;i<12;i++) {
-        const x = 45+i*10;
-        const y = 5-i*3.7;
-        g.beginPath();
-        g.ellipse(x,y+(i%2?9:-8),17,6,i%2?.39:-.69,0,Math.PI*2);
-        g.fillStyle = ["#356a54","#80a476","#5e9475"][i%3];
-        g.fill();
-      }
-      g.restore();
-    }
-    for (const [x,y,size,seed] of [[123,73,70,3],[238,77,73,19],[181,65,101,27]]) {
-      const flowers = this.bouquets[seed%this.bouquets.length];
-      g.drawImage(flowers,x-size/2,y-size*.4,size,size*.8);
-    }
-    g.restore();
-    return sprite;
-  }
-
   hallSection(z, seed, gallerySide, detailScale) {
     const detail = this.distanceVisibility(z,52*detailScale,84*detailScale);
     for (const side of [-1,1]) {
@@ -1390,7 +1321,8 @@ window.WeddingScene = class WeddingScene {
     const g=this.ctx;
     const u=this.fx/depth;
     const s=this.fy/depth;
-    const point=(t,y)=>this.project(x,y,z+t*3.85);
+    const lift=covered ? .6 : 0;
+    const point=(t,y)=>this.project(x,y+lift,z+t*3.85);
     const detailed=u>=10/detailScale;
     const steps=detailed?10:4;
     const swag=Array.from({length:steps+1},(_,i)=> {
@@ -1407,8 +1339,8 @@ window.WeddingScene = class WeddingScene {
       const [px,py]=lower[i];
       this.hallBulb(px,py,Math.max(.48,s*.043),time+i*.83+z*.02);
     }
-    this.hallArrangement(x,7.67,z+3.38,1.39,.76,variant);
-    if (detailed) this.hallArrangement(x,7.51,z-2.82,1.12,.71,(variant+1)%3);
+    this.hallArrangement(x,7.67+lift,z+3.38,1.39,.76,variant);
+    if (detailed) this.hallArrangement(x,7.51+lift,z-2.82,1.12,.71,(variant+1)%3);
     if (covered) return;
 
     const [px,py]=this.project(x-side*.12,4.74,z+.65);
@@ -3106,7 +3038,7 @@ window.WeddingScene = class WeddingScene {
     const {sceneryDistance:gardenDistance,hallDistance,hallDetail}=this.qualityLevels[this.renderQuality];
     const sceneryDistance=garden?gardenDistance:hallDistance;
     const sceneryFade=Math.min(108,sceneryDistance-45);
-    const gallery = garden ? [] : state.paintings.filter(painting =>
+    const gallery = garden ? [] : state.paintings.filter(painting => this.paintings.has(painting.image) &&
       painting.position-distance > WeddingScene.wallNear && painting.position-distance < 104);
     const guests = state.guests.filter(guest => guest.garden === garden && guest.position-distance > -5 &&
       guest.position-distance < WeddingScene.viewDistance);
@@ -3114,7 +3046,7 @@ window.WeddingScene = class WeddingScene {
     const first=Math.floor((distance+(garden?-8.25:WeddingScene.wallNear-4.5))/interval);
     const last=Math.ceil((distance+sceneryDistance)/interval);
     const addDecor=(z,kind,seed,x=0,low=false) => {
-      const wall = kind==="painting" || kind==="wallOrnament";
+      const wall = kind==="painting";
       const near=wall?WeddingScene.wallNear:garden?-6.4:-4.8;
       if (z<=near || z>=sceneryDistance) return;
       if (garden && z+3.2>crossingStart) return;
@@ -3149,23 +3081,19 @@ window.WeddingScene = class WeddingScene {
       else {
         const painting = gallery.find(painting => {
           const gap = painting.position-distance-z;
-          return gap>-6.8 && gap<11;
+          return gap>-7.6 && gap<11.8;
         });
         addDecor(z,"hall",index,painting?.side);
         const ornamentSide = index%2===0 ? -1 : 1;
-        const ornamentZ = z+4.5;
-        if (ornamentZ<65 && !gallery.some(painting => painting.side===ornamentSide &&
-          Math.abs(painting.position-distance-ornamentZ)<11.5)) {
-          addDecor(ornamentZ,"wallOrnament",index,ornamentSide);
-        }
+        const bayZ = z+4.5;
         const celebration = index%3===0;
         const cakeSide = Math.floor(index/3)%2 ? -1 : 1;
         const canopy = (index-2)/3;
         if (Number.isInteger(canopy) && z<120) addDecor(z+6.5,"hallCanopy",((canopy%3)+3)%3);
         for (const side of [-1,1]) {
-          if (ornamentZ<92) {
-            addDecor(ornamentZ,"hallBay",((index+Number(side===1))%3+3)%3,side*7.06);
-            addDecor(ornamentZ+1.15,"hallPool",index,side*5.72,true);
+          if (bayZ<92) {
+            addDecor(bayZ,"hallBay",((index+Number(side===1))%3+3)%3,side*7.06);
+            addDecor(bayZ+1.15,"hallPool",index,side*5.72,true);
           }
           if (z<116 && !guests.some(guest => guest.side===side && Math.abs(guest.position-distance-z-3.4)<2.2)) {
             if (celebration && side===cakeSide) addDecor(z+3.4,"cakeTable",index,side*5.92);
@@ -3222,8 +3150,6 @@ window.WeddingScene = class WeddingScene {
       if (prop.decor) {
         if (prop.decor==="chandelier") this.chandelier(z,anim);
         else if (prop.decor==="painting") this.hallPainting(z,prop.x,prop.seed);
-        else if (prop.decor==="wallOrnament") this.wallArtwork(this.wallOrnaments[Number(prop.x<0)],
-          z,prop.x,5.23,2.82,8.0);
         else {
           g.save();
           const fade=prop.decor==="arch" || prop.decor==="archSupports" ? 1 : this.nearVisibility(z);
@@ -3236,7 +3162,7 @@ window.WeddingScene = class WeddingScene {
           if (prop.decor==="hallBay") {
             g.globalAlpha*=this.distanceVisibility(z,57,92);
             const covered=gallery.some(painting=>painting.side===Math.sign(prop.x) &&
-              Math.abs(painting.position-distance-z)<7.5);
+              Math.abs(painting.position-distance-z)<11);
             if (g.globalAlpha>0) this.hallBay(prop.x,z,prop.seed,covered,anim,hallDetail);
           }
           if (prop.decor==="hallPlanter") {

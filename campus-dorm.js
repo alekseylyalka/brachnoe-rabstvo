@@ -2,8 +2,7 @@
 
 window.WeddingCampusDorm = class WeddingCampusDorm {
   static roomModelEntranceZ = 72;
-  static entranceZ = 96;
-  static residentZ = this.entranceZ+7.1;
+  static residentOffset = 7.1;
   static rate = 2500;
 
   constructor() {
@@ -220,12 +219,13 @@ window.WeddingCampusDorm = class WeddingCampusDorm {
       .0058*original,.0058*original,"4d3e45",6);
   }
 
-  draw(layer,shadow,opening,morph) {
-    const {entranceZ,residentZ,roomModelEntranceZ} = WeddingCampusDorm;
+  draw(layer,shadow,entranceZ,opening,morph) {
+    const {residentOffset,roomModelEntranceZ} = WeddingCampusDorm;
     // The hinge stays fixed while the number plate follows the door leaf.
     layer.add(this.door,-1.66,0,entranceZ-.22,-opening*1.54);
     if (!opening) return;
     layer.add(this.room,0,0,entranceZ-roomModelEntranceZ,0);
+    const residentZ = entranceZ+residentOffset;
     layer.add(shadow,0,.012,residentZ,0,[.28+.61*morph,1,.22+.27*morph]);
     const scale = [1+.60*morph,1.12,1];
     layer.add(this.pose(morph),0,0,residentZ,Math.PI,scale);

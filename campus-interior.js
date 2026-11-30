@@ -384,13 +384,13 @@ window.WeddingCampusInterior = class WeddingCampusInterior {
     return this.bridePoses.get(key);
   }
 
-  draw(hero,doorStates,reaction,bride,closeup=0,dorm=null) {
+  draw(hero,doorStates,reaction,bride,closeup,dorm,gates,entrance) {
     const p = this.painter, {ctx:g,w,h,dpr} = p;
     g.setTransform(dpr,0,0,dpr,0,0);
     g.fillStyle = "#524036";
     g.fillRect(0,0,w,h);
     const focusX = bride ? (bride.x+hero.x)*.5 : hero.x;
-    const inside = dorm ? WeddingDrive.smooth((hero.z-WeddingCampusDorm.entranceZ+.1)/3.6) : 0;
+    const inside = dorm ? WeddingDrive.smooth((hero.z-entrance+.1)/3.6) : 0;
     p.cameraX = hero.x*(.53-.34*inside)*(1-closeup)+focusX*closeup;
     p.cameraDepth = 6+hero.z-(4.25-1.90*closeup-1.05*inside);
     p.eye = 3.01-.86*closeup-.59*inside;
@@ -402,7 +402,6 @@ window.WeddingCampusInterior = class WeddingCampusInterior {
 
     const layer = this.layer;
     layer.start();
-    const entrance = WeddingCampusDorm.entranceZ;
     for (let z=0;z<entrance;z+=6) {
       if (z+3>p.cameraDepth-6) layer.add(this.bay,0,0,z,0);
     }
@@ -416,9 +415,9 @@ window.WeddingCampusInterior = class WeddingCampusInterior {
     if (entrance+.3>p.cameraDepth-6) layer.add(this.dormWall,0,0,entrance,0);
     if (hero.z>entrance-17) {
       this.dorm ??= new WeddingCampusDorm();
-      this.dorm.draw(layer,this.shadow,dorm?.opening ?? 0,dorm?.morph ?? 0);
+      this.dorm.draw(layer,this.shadow,entrance,dorm?.opening ?? 0,dorm?.morph ?? 0);
     }
-    for (const [index,z] of WeddingCampusInterior.gates.entries()) {
+    for (const [index,z] of gates.entries()) {
       if (z+3<p.cameraDepth-6) continue;
       const state = doorStates[index];
       const reacting = reaction.index===index;

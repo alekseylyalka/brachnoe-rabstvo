@@ -96,7 +96,7 @@
   ];
   const escapeVehicles = [
     {id:"aveo",name:"ШЕВРОЛЕ АВЕО",price:0,nitro:1,topSpeed:135,boostSpeed:230,easyOnly:true},
-    {id:"rust",name:"КРЕСТЬЯНСКИЙ",price:0,nitro:4,topSpeed:150,boostSpeed:260},
+    {id:"rust",name:"КРЕСТЬЯНСКИЙ",price:1_000_000,nitro:4,topSpeed:150,boostSpeed:260},
     {id:"sanya",name:"ТЯГАЧ ДЯДЬ САНИ",price:5000000,nitro:6,topSpeed:165,boostSpeed:305},
     {id:"silver",name:"тягач свадебный лимузин",price:10000000,nitro:8,topSpeed:180,boostSpeed:350},
     {id:"diamond",name:"БРИЛЛИАНТОВЫЙ ОКУРОК",price:20000000,nitro:10,topSpeed:200,boostSpeed:400}
@@ -1613,7 +1613,7 @@
     mixMusic(0,0,.74);
     campusAudio.currentTime = 0;
     if (!document.hidden) campusAudio.play().catch(() => {});
-    campus.start(time,passes);
+    campus.start(time,passes,routeMotion === hardMotion);
     campus.frame(0);
     if (time!==undefined) {
       campusEntryLight.hidden = false;

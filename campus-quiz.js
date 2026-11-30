@@ -44,14 +44,17 @@ window.WeddingCampusQuiz = class WeddingCampusQuiz {
     });
   }
 
-  start(driveTime,passes) {
+  start(driveTime,passes,hard) {
     this.interior ??= new WeddingCampusInterior(this.painter);
+    const questionCount = hard ? 7 : 5;
+    this.gates = WeddingCampusInterior.gates.slice(0,questionCount);
+    this.dormEntrance = this.gates.at(-1)+11;
     const deck = [...WeddingCampusQuiz.questions];
     for (let i=deck.length-1;i>0;i--) {
       const j = Math.floor(Math.random()*(i+1));
       [deck[i],deck[j]] = [deck[j],deck[i]];
     }
-    this.rounds = [...deck.slice(0,WeddingCampusInterior.gates.length-1),WeddingCampusQuiz.finalQuestion].map(([question,right,wrong])=>{
+    this.rounds = [...deck.slice(0,questionCount-1),WeddingCampusQuiz.finalQuestion].map(([question,right,wrong])=>{
       const correct = Math.random()<.5 ? 0 : 1;
       return {question,correct,answers:correct===0 ? [right,wrong] : [wrong,right]};
     });
@@ -85,7 +88,7 @@ window.WeddingCampusQuiz = class WeddingCampusQuiz {
   }
 
   stopZ() {
-    return WeddingCampusInterior.gates[this.index]-4.15;
+    return this.gates[this.index]-4.15;
   }
 
   updateProgress() {
@@ -231,7 +234,7 @@ window.WeddingCampusQuiz = class WeddingCampusQuiz {
 
   stepBrideRush() {
     const ease = WeddingDrive.smooth, t = this.elapsed;
-    const doorZ = WeddingCampusInterior.gates[this.index];
+    const doorZ = this.gates[this.index];
     const side = this.wrongSide, lane = WeddingCampusInterior.doorX;
     const run = Math.min(1,Math.max(0,(t-.19)/1.54));
     const forward = ease(run);
@@ -305,11 +308,11 @@ window.WeddingCampusQuiz = class WeddingCampusQuiz {
   }
 
   exitDoor() {
-    const z = WeddingCampusInterior.gates[this.index];
+    const z = this.gates[this.index];
     const x = this.doors[this.index].side*WeddingCampusInterior.doorX;
     const points = [[x,z-1.15],[x,z+1.35]];
     const final = this.index===this.rounds.length-1;
-    points.push([0,final ? z+5.5 : WeddingCampusInterior.gates[this.index+1]-4.15]);
+    points.push([0,final ? z+5.5 : this.gates[this.index+1]-4.15]);
     this.walk(points,final ? "complete" : "next");
   }
 
@@ -427,11 +430,11 @@ window.WeddingCampusQuiz = class WeddingCampusQuiz {
   }
 
   positionChoices(reaction) {
-    const p = this.painter, z = WeddingCampusInterior.gates[this.index];
+    const p = this.painter, z = this.gates[this.index];
     const low = this.ui.progress.parentElement.getBoundingClientRect().bottom+8;
     const [x,y,dz] = WeddingCampusInterior.teacherPosition(reaction.block,reaction.laugh);
     const [speaker,speakerTop] = this.phase==="dorm-choice" ?
-      p.project(0,2.53,WeddingCampusDorm.residentZ) : p.project(x,y+2.32,z+dz);
+      p.project(0,2.53,this.dormEntrance+WeddingCampusDorm.residentOffset) : p.project(x,y+2.32,z+dz);
     let bottom = speakerTop-8;
     if (this.phase==="question") bottom = Math.min(bottom,this.positionDoorButtons(z)-14);
     else if (!this.ui.bargain.hidden) bottom = Math.min(bottom,this.ui.bargain.getBoundingClientRect().top-10);
@@ -484,7 +487,7 @@ window.WeddingCampusQuiz = class WeddingCampusQuiz {
     } else if (this.phase==="dorm-opening") {
       this.dorm.opening = WeddingDrive.smooth(this.elapsed/.94);
       if (this.elapsed>=1.06) {
-        const entry = WeddingCampusDorm.entranceZ;
+        const entry = this.dormEntrance;
         this.walk([[0,entry+.47],[-1.16,entry+3.5]],"dorm");
       }
       this.dirty = true;
@@ -536,7 +539,7 @@ window.WeddingCampusQuiz = class WeddingCampusQuiz {
     this.height = h;
     this.dirty = false;
     const reaction = this.reaction();
-    this.interior.draw(this.hero,this.doors,reaction,this.bride,this.closeup,this.dorm);
+    this.interior.draw(this.hero,this.doors,reaction,this.bride,this.closeup,this.dorm,this.gates,this.dormEntrance);
     if (!this.ui.message.hidden) this.positionChoices(reaction);
   }
 };
