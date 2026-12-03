@@ -49,8 +49,9 @@
   };
   const trackDuration = 192.329;
   const highwayStart = trackDuration-8;
-  const initialSpeed = 11.6;
+  const initialSpeed = 20.88;
   const baseAcceleration = .042;
+  const heavenBaseSpeed = 11.6;
   function makeMotion(initial, acceleration, openingAcceleration = 0) {
     return {
       distance:t => {
@@ -61,7 +62,7 @@
     };
   }
   const easyMotion = makeMotion(initialSpeed,baseAcceleration);
-  const hardMotion = makeMotion(initialSpeed,4*baseAcceleration,.22);
+  const hardMotion = makeMotion(initialSpeed,.062,.10);
   const number = new Intl.NumberFormat("ru-RU");
   const money = rubles => number.format(rubles) + " ₽";
   const formatCapital = kopecks => money(kopecks/100);
@@ -276,8 +277,15 @@
     const course = [];
     const windows = [["magnet",3.48,3.98],["bottle",6.45,7.20],["leaf",17.80,18.35],
       ["boots",18.78,19.30]];
-    const safePattern = [0,-1,0,1,1,0,-1,0,-1,1,0,1];
+    // Consecutive rows always leave a route that needs at most one lane change.
+    const safePattern = [0,-1,0,1,1,0,-1,-1,0,1,0,1];
+    const hard = motion === hardMotion;
+    const firstWave = 7.65;
+    const lastWave = highwayStart-1.2;
+    const waveProgress = time => (time-firstWave)/(lastWave-firstWave);
+    const waveInterval = time => hard ? 1.68-.60*waveProgress(time) : 1.78-.59*waveProgress(time);
     let trucks = 0;
+    let extraTruckBudget = 0;
     const add = (kind, time, path, extra = {}) => course.push({
       kind, t:time, lane:path, position:motion.distance(time),
       y:.83, used:false, ...extra
@@ -295,10 +303,12 @@
     };
     const truck = (time,path,brand,ramp=false) => {
       add("truck",time,path,{brand,length:truckLength,ramp:ramp?rampLength:0});
-      const offsets = trucks++%2===0 ? [.30,.58] : [.45];
-      // Keep the bills on the truck roof as the distance covered per second grows.
-      const timeScale = easyMotion.speed(time)/motion.speed(time);
-      for (const offset of offsets) add("roof",time+offset*timeScale,path,{y:roofHeight+.80});
+      const front = motion.distance(time);
+      const pace = motion.speed(time);
+      const offsets = trucks++%2===0 ? [4,8] : [6];
+      for (const offset of offsets) {
+        add("roof",time+offset/pace,path,{position:front+offset,y:roofHeight+.80});
+      }
     };
 
     for (let i=0;i<3;i++) note(1.05 + i*1.08,0);
@@ -306,22 +316,25 @@
     truck(5,1,1);
 
     let i=0;
-    for (let time=10.2;time<highwayStart-1.2;time+=time<90?2.38:2.20) {
-      if (time>84.7 && time<93.1) continue;
+    for (let time=firstWave;time<lastWave;time+=waveInterval(time)) {
+      if (time>hallEnd-5.3 && time<hallEnd+3.1) continue;
       const safe = safePattern[i%safePattern.length];
       const blocked = lanes.filter(path => path !== safe);
       const pattern = i % 7;
-      if (pattern !== 3) truck(time,blocked[i%2],(i+1)%4,pattern===0 || pattern===4);
-      if (i===4) truck(time-.09,safe,(i+2)%4);
-      if (i>2 && (pattern === 0 || pattern === 5)) {
+      if (pattern===3 || pattern===4) extraTruckBudget += (hard?.35:.15)+.65*waveProgress(time);
+      const extraTruck = extraTruckBudget>=1;
+      if (extraTruck) extraTruckBudget--;
+      if (pattern !== 3 || extraTruck) truck(time,blocked[i%2],(i+1)%4,pattern===0 || pattern===4);
+      if ((i>2 && (pattern===0 || pattern===5)) || (pattern===4 && (i===4 || extraTruck))) {
         truck(time+.07,blocked[1-i%2],(i+2)%4,pattern===5);
       } else if (pattern === 1 || pattern === 3) {
         add("barrier",time,blocked[1-i%2]);
       } else if (pattern === 2 || pattern === 6) {
         add("ribbon",time+.10,blocked[1-i%2],{top:2.18});
       }
-      const offsets = i%2===0 ? [-.67,.42] : [-.70,0,.70];
-      for (const offset of offsets) note(time+offset,i===4?0:safe);
+      const noteSpacing = waveInterval(time)*.29;
+      const offsets = i%2===0 ? [-noteSpacing,.62*noteSpacing] : [-noteSpacing,0,noteSpacing];
+      for (const offset of offsets) note(time+offset,safe);
       if (i % 4 === 2) {
         const kind = ["hood","boots","bottle"][Math.floor(i/4)%3];
         if (kind!=="bottle" || time<78 || (time>91 && time<highwayStart-12)) {
@@ -973,7 +986,8 @@
     heavenAudio.play().catch(() => {});
     ui.toast.hidden = true;
     // Paradise keeps its original pace for the current point in the wedding track.
-    portal = {route,capital:capitalKopecks,motion:makeMotion(easyMotion.speed(t),baseAcceleration),phase:"enter",elapsed:0,active:false,
+    const heavenPace = heavenBaseSpeed+baseAcceleration*t;
+    portal = {route,capital:capitalKopecks,motion:makeMotion(heavenPace,baseAcceleration),phase:"enter",elapsed:0,active:false,
       sausages:0,multipliedSausages:0,factor:1};
   }
 
