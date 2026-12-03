@@ -24,6 +24,7 @@ window.WeddingScene = class WeddingScene {
     ["#e0eef3","#85adc3","#496d8c"], ["#e8efc2","#96b788","#527961"]
   ];
   static airshipHull = new Path2D("M -171 0 C -162 -22 -120 -49 -52 -55 C 42 -64 135 -44 163 -14 C 194 21 126 56 45 59 C -38 63 -131 35 -171 0 Z");
+  static runCharacterScale = .88;
   // The character meshes have different unscaled heights.
   static brideScale = [1.02*1.8,2.107/1.884,1.02];
   static archCurve = Array.from({length:19},(_,i) =>
@@ -2560,14 +2561,15 @@ window.WeddingScene = class WeddingScene {
     return cache[frame] ??= build(frame*cycle/frames);
   }
 
-  character(type,x,y,z,floor,state,time,menu) {
+  character(type,x,y,z,floor,state,time,menu,renderScale=1) {
     const scale=this.fy/(z+6-this.cameraDepth);
     const [px,py]=this.project(x,floor+.035,z);
     const runner=type==="runner";
     const kuzy=type==="kuzy";
     const bride=type==="bride";
-    const modelScale=bride?WeddingScene.brideScale:runner?1:1.02;
-    this.ellipse(px,py,scale*(runner?.37:bride?.68*1.8:.68),scale*.125,"#33281980");
+    const modelScale=bride ? WeddingScene.brideScale.map(axis=>axis*renderScale) : (runner?1:1.02)*renderScale;
+    const shadowScale=scale*renderScale;
+    this.ellipse(px,py,shadowScale*(runner?.37:bride?.68*1.8:.68),shadowScale*.125,"#33281980");
     if (runner && !menu && state.flying) {
       for (let i=0;i<17;i++) {
         const phase=(i/17+time*1.38)%1;
@@ -2599,9 +2601,10 @@ window.WeddingScene = class WeddingScene {
       mesh=this.gaitMesh((menu?time:state.brideStride)+.16,13.4,this.brideGait,WeddingModels.bride);
     }
     const tilt=runner?.10*state.slide+.095*state.mount*Math.sin(time*5):-.085*state.brideLean;
+    // Scale around the mesh's foot-level origin, keeping its world position and jump height.
     mesh.render(this,x,y,z,yaw,modelScale,tilt);
     if (toss && !toss.origin && mesh.magnetGrip) {
-      const [gx,gy,gz]=WeddingModels.poseTransform(yaw,1,tilt)(mesh.magnetGrip);
+      const [gx,gy,gz]=WeddingModels.poseTransform(yaw,modelScale,tilt)(mesh.magnetGrip);
       toss.origin={x:x+gx,y:y+gy,z:z+gz,side:x>.8?-1:1,yaw,tilt};
     }
   }
@@ -3128,6 +3131,7 @@ window.WeddingScene = class WeddingScene {
       props.push(entity.kind==="truck"?{...entity,depth:entity.z+(entity.length??0)*.74}:entity);
     }
     const y = menu ? 0 : state.playerY;
+    const renderScale = menu ? 1 : WeddingScene.runCharacterScale;
     const playerZ = compactMenu ? 8.5 : 5;
     const brideZ = playerZ-state.brideGap;
     const characterX=compactMenu?2.65:state.x;
@@ -3193,16 +3197,17 @@ window.WeddingScene = class WeddingScene {
       } else if (prop.guest) {
         speech = this.guest(prop,garden,state.t) ?? speech;
       } else if (prop.character === "runner") {
-        this.character("runner",characterX,y,z,menu?0:state.groundY,state,anim,menu);
+        this.character("runner",characterX,y,z,menu?0:state.groundY,state,anim,menu,renderScale);
       } else if (prop.character === "bride") {
         g.save();
         if (closeCamera) g.globalAlpha*=Math.min(1,(1-state.brideRetreat)*2);
-        this.character("bride",brideX,0,z,0,state,anim,menu);
+        this.character("bride",brideX,0,z,0,state,anim,menu,renderScale);
         g.restore();
         if (state.brideLine) {
-          const [px,y]=this.project(brideX,2.12,z);
+          const speechHeight=2.12*renderScale;
+          const [px,y]=this.project(brideX,speechHeight,z);
           if (y<h && px>-28 && px<w+28) {
-            const halfWidth=this.fx*.45/this.depth(2.12,z);
+            const halfWidth=this.fx*.45*renderScale/this.depth(speechHeight,z);
             brideSpeech={...state.brideLine,x:px,y,side:px<this.cx?-1:1,halfWidth,centerAbove:true};
           }
         }
