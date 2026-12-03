@@ -24,7 +24,7 @@ window.WeddingScene = class WeddingScene {
     ["#e0eef3","#85adc3","#496d8c"], ["#e8efc2","#96b788","#527961"]
   ];
   static airshipHull = new Path2D("M -171 0 C -162 -22 -120 -49 -52 -55 C 42 -64 135 -44 163 -14 C 194 21 126 56 45 59 C -38 63 -131 35 -171 0 Z");
-  static runCharacterScale = .88;
+  static runCharacterScale = .82;
   // The character meshes have different unscaled heights.
   static brideScale = [1.02*1.8,2.107/1.884,1.02];
   static archCurve = Array.from({length:19},(_,i) =>
@@ -3002,8 +3002,9 @@ window.WeddingScene = class WeddingScene {
     this.previousFrame=elapsed;
     const altitude=state.flying?1:Math.min(.68,state.groundY*.26+Math.max(0,state.playerY-state.groundY)*.055);
     const lineupFraming=garden ? Math.max(0,Math.min(1,1-state.yardAhead/55)) : 0;
-    // Follow lane changes while leaving room to see the opposite lane ahead.
-    const cameraFollow=(closeCamera?.26:portraitRun?.22:.46)*(1-lineupFraming)+.12*lineupFraming;
+    // Ease back to the wider framing as the runner approaches the parked trucks.
+    const laneFollow=state.heaven ? (portraitRun?.22:.46) : (portraitRun?.60:.68);
+    const cameraFollow=laneFollow*(1-lineupFraming)+.12*lineupFraming;
     this.cameraRise+=((menu?0:altitude)-this.cameraRise)*(1-Math.exp(-5.5*dt));
     this.cameraX+=((menu?0:state.x*cameraFollow)-this.cameraX)*(1-Math.exp(-11*dt));
     this.cameraDepth=menu?0:closeCamera?2.90:.56;
