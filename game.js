@@ -152,10 +152,11 @@
   let runEarningsKopecks = 0;
   let capitalKopecks = 0;
   const releaseAt = Date.parse(ui["release-at"].dateTime);
-  let released = false;
+  const earlyAccessUsernames = new Set(["lalalalatytyt","simga79"]);
+  let fullMenuOpen = false;
   let releaseTimer;
   let betaUnlocked = false;
-  const canPlay = () => released || betaUnlocked || Date.now() >= releaseAt;
+  const canPlay = () => fullMenuOpen || betaUnlocked || Date.now() >= releaseAt;
   const releaseButtons = [ui["menu-settings"],ui["menu-collection"],ui["menu-ost"]];
   let adminUnlocked = false;
   let unlimitedGarage = false;
@@ -452,8 +453,12 @@
     if (newlySeen.length) progress.update({paintings:newlySeen});
   }
 
-  function connectTelegramProgress() {
-    progress.connect(window.Telegram?.WebApp);
+  function connectTelegram() {
+    const telegram = window.Telegram?.WebApp;
+    progress.connect(telegram);
+    if (!fullMenuOpen && Date.now() < releaseAt && telegram?.initData) {
+      grantTelegramEarlyAccess(telegram.initData).catch(() => {});
+    }
   }
 
   function syncTelegramSwipes() {
@@ -1710,7 +1715,7 @@
   const guideHome = ui["runner-guide"].parentElement;
   const restoreRunnerGuide = () => guideHome.insertBefore(ui["runner-guide"],guideHome.lastElementChild);
   ui["menu-settings"].addEventListener("click",() => {
-    if (!released) return;
+    if (!fullMenuOpen) return;
     ui["settings-guide"].append(ui["runner-guide"]);
     ui.settings.showModal();
   });
@@ -1765,7 +1770,7 @@
   });
 
   ui["menu-ost"].addEventListener("click",() => {
-    if (!released) return;
+    if (!fullMenuOpen) return;
     menuAudio.pause();
     ui.ost.showModal();
   });
@@ -1783,16 +1788,50 @@
   });
   window.addEventListener("click",playMenuMusic);
 
+  function openFullMenu() {
+    fullMenuOpen = true;
+    clearTimeout(releaseTimer);
+    ui["main-menu"].classList.remove("before-release");
+    ui["menu-countdown"].hidden = true;
+    for (const button of releaseButtons) button.disabled = false;
+    if (ui.beta.open) ui.beta.close();
+  }
+
+  async function grantTelegramEarlyAccess(initData) {
+    const fields = new URLSearchParams(initData);
+    const user = JSON.parse(fields.get("user"));
+    if (typeof user?.username !== "string" || !earlyAccessUsernames.has(user.username.toLowerCase()) ||
+        !Number.isSafeInteger(user.id) || user.id <= 0) return;
+    if ([...fields.keys()].length !== new Set(fields.keys()).size) return;
+
+    const signature = fields.get("signature");
+    const issuedAt = Number(fields.get("auth_date")) * 1000;
+    const age = Date.now() - issuedAt;
+    if (!signature || !/^[A-Za-z0-9_-]{86}(?:==)?$/.test(signature) ||
+        !Number.isSafeInteger(issuedAt) || age < -60_000 || age > 7 * 24 * 60 * 60 * 1000) return;
+
+    fields.delete("signature");
+    fields.delete("hash");
+    fields.sort();
+    const botId = "9152024666";
+    const signedText = [`${botId}:WebAppData`, ...[...fields].map(([key,value]) => `${key}=${value}`)].join("\n");
+    const keyHex = "e7bf03a2fa4602af4580703d88dda5bb59f32ed8b02a56c187fe7d34caed242d";
+    const keyBytes = Uint8Array.from(keyHex.match(/../g), byte => parseInt(byte,16));
+    const signatureBytes = Uint8Array.from(atob(signature.replace(/-/g,"+").replace(/_/g,"/")), char => char.charCodeAt(0));
+    const key = await crypto.subtle.importKey("raw",keyBytes,"Ed25519",false,["verify"]);
+    const verified = await crypto.subtle.verify("Ed25519",key,signatureBytes,new TextEncoder().encode(signedText));
+    if (!verified || fullMenuOpen) return;
+    const starting = ui.beta.open;
+    openFullMenu();
+    if (starting) startFromMenu();
+  }
+
   function updateReleaseMenu() {
-    if (released) return;
+    if (fullMenuOpen) return;
     clearTimeout(releaseTimer);
     const remaining = releaseAt - Date.now();
     if (remaining <= 0) {
-      released = true;
-      ui["main-menu"].classList.remove("before-release");
-      ui["menu-countdown"].hidden = true;
-      for (const button of releaseButtons) button.disabled = false;
-      if (ui.beta.open) ui.beta.close();
+      openFullMenu();
       return;
     }
     const seconds = Math.ceil(remaining/1000);
@@ -1816,7 +1855,7 @@
     difficultyFromGarden = fromGarden;
     ui.difficulty.showModal();
   }
-  bindKeyForm(ui["beta-key"],() => ui.beta.open && !released,() => {
+  bindKeyForm(ui["beta-key"],() => ui.beta.open && !fullMenuOpen,() => {
     betaUnlocked = true;
     ui.beta.close();
     startFromMenu();
@@ -1826,7 +1865,7 @@
   });
   ui["menu-play"].addEventListener("click",startFromMenu);
   ui["menu-collection"].addEventListener("click",() => {
-    if (!released) return;
+    if (!fullMenuOpen) return;
     collection.open();
     progress.synchronize();
   });
@@ -2099,9 +2138,9 @@
   });
   byId("telegram-web-app")?.addEventListener("load",() => {
     syncTelegramSwipes();
-    connectTelegramProgress();
+    connectTelegram();
   },{once:true});
-  connectTelegramProgress();
+  connectTelegram();
   updateSound();
   updateReleaseMenu();
   if (previewOnly) {
