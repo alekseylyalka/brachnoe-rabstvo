@@ -428,6 +428,7 @@ kbd { font-family: inherit; min-width: 24px; height: 24px; padding: 0 5px; displ
 .drive-nitro-meter i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#006bdb,#50f4ed); transform-origin: left center }
 .drive-nitro.locked .drive-nitro-meter i { background: #7994aa }
 .drive-nitro.boosting button { border-color: #88fbff; box-shadow: 0 0 21px #29c9fd80 }
+.drive-touch-only, .drive-nitro-ring { display: none }
 .drive.campus-view .drive-controls { display: none }
 .drive.campus-walk > :is(.drive-route,.drive-tools,.drive-speech) { display: none }
 @media (max-width: 1000px) {
@@ -450,6 +451,51 @@ kbd { font-family: inherit; min-width: 24px; height: 24px; padding: 0 5px; displ
 }
 @media (max-width: 420px) {
   .drive-route { width: calc(100% - 14px) }
+}
+@media (pointer: coarse) {
+  .drive {
+    --drive-top: calc(10px + env(safe-area-inset-top));
+    --drive-left: calc(10px + env(safe-area-inset-left));
+    --drive-right: calc(10px + env(safe-area-inset-right));
+  }
+  .drive-route {
+    inset: calc(var(--drive-top) + 60px) var(--drive-right) auto var(--drive-left);
+    width: auto; translate: none;
+  }
+  .drive-tools { top: var(--drive-top); right: var(--drive-right) }
+  .drive-tools .icon-btn { width: 44px; min-height: 44px }
+  .drive-controls {
+    inset: 0 var(--drive-right) calc(12px + env(safe-area-inset-bottom)) var(--drive-left);
+    grid-template-columns: minmax(0,1fr) auto;
+  }
+  .drive-speed {
+    position: absolute; top: var(--drive-top); left: 0;
+    max-width: 126px; padding: 6px 9px;
+  }
+  .drive-speed strong { font-size: 27px }
+  .drive-speed small { margin-top: 2px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+  .drive-steer { grid-column: 1; justify-self: start; gap: 8px }
+  .drive-steer button {
+    display: grid; place-content: center; gap: 3px; justify-items: center;
+    width: clamp(66px,20vw,80px); min-height: clamp(62px,17vw,72px); border-radius: 14px;
+  }
+  .drive-steer button > span { font-size: 11px; font-weight: 750 }
+  .drive-nitro { grid-column: 2; width: auto }
+  .drive-nitro button {
+    position: relative; place-items: center;
+    width: clamp(74px,22vw,86px); aspect-ratio: 1; min-height: 0; padding: 0;
+    border-radius: 50%; border-color: #9abce268; text-align: center;
+  }
+  .drive-nitro button > span { display: grid; gap: 4px; justify-items: center; font-size: 11px }
+  .drive-nitro b { margin: 0 }
+  .drive-nitro-ring { display: block; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
+  .drive-nitro-ring circle { fill: none; stroke: #52b8ff; stroke-width: 3; stroke-linecap: round }
+  .drive-nitro.boosting button { border-color: #9abce268 }
+  .drive-touch-only { display: inline }
+  .drive-steer .drive-throttle, .drive-nitro-meter, .drive .drive-desktop-only { display: none }
+}
+@media (pointer: coarse) and (min-width: 640px) {
+  .drive-route { inset: var(--drive-top) calc(var(--drive-right) + 104px) auto calc(var(--drive-left) + 136px) }
 }
 @media (prefers-reduced-motion: reduce) {
   .drive-fade { transition-duration: .15s }
@@ -969,7 +1015,8 @@ kbd { font-family: inherit; min-width: 24px; height: 24px; padding: 0 5px; displ
 }
 .power-list img { flex: none; width: 34px; height: 35px; object-fit: contain }
 .power-list .multiplier-mark { width: 30px; height: 30px; margin-inline: 2px; font-size: 14px }
-.power-list div > span:not(.multiplier-mark) { display: block; font-size: .875rem; line-height: 1.4 }
+.power-list div > span:not(.multiplier-mark) { font-size: .875rem; line-height: 1.4 }
+.power-list div > span:not(.multiplier-mark,.drive-desktop-only,.drive-touch-only) { display: block }
 .power-list b { display: block }
 .pause-panel > .capital-switch { margin-top: 11px }
 .pause-teleports { margin-top: 7px; padding-top: 10px; border-top: 1px solid var(--wedding-line) }

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#2b1218">
   <meta name="description" content="Браузерный раннер. Пробегите из свадебного зала в сад под свадебный трек.">
   <title>БРАЧНОЕ РАБСТВО</title>
-  <link rel="stylesheet" href="style.css?v=beta-release">
+  <link rel="stylesheet" href="style.css?v=truck-touch-controls">
   <script id="telegram-web-app" src="https://telegram.org/js/telegram-web-app.js?65" async></script>
   <script src="playtime.js?v=1" defer></script>
   <script src="models.js?v=beer-suit" defer></script>
@@ -16,7 +16,7 @@
   <script src="highway-depth.js?v=campus-decor" defer></script>
   <script src="highway-campus.js?v=campus-light" defer></script>
   <script src="highway-scene.js?v=collection" defer></script>
-  <script src="highway.js?v=collection" defer></script>
+  <script src="highway.js?v=truck-touch-controls" defer></script>
   <script src="campus-dorm.js?v=quiz-difficulty" defer></script>
   <script src="campus-interior.js?v=quiz-difficulty" defer></script>
   <script src="campus-quiz.js?v=quiz-difficulty" defer></script>
@@ -202,14 +202,17 @@
         <footer class="drive-controls">
           <div class="drive-speed"><strong data-drive="speed"></strong><span>км/ч</span><small data-drive="car"></small></div>
           <div class="drive-steer" role="group" aria-label="Управление машиной">
-            <button data-drive="left" type="button" aria-label="Руль влево">←</button>
+            <button data-drive="left" type="button" aria-label="Влево">←<span class="drive-touch-only">Влево</span></button>
             <button data-drive="throttle" class="drive-throttle" type="button" aria-label="Газ, удерживай для разгона"><span>ГАЗ</span></button>
-            <button data-drive="right" type="button" aria-label="Руль вправо">→</button>
+            <button data-drive="right" type="button" aria-label="Вправо">→<span class="drive-touch-only">Вправо</span></button>
           </div>
           <div class="drive-nitro" data-drive="nitroPanel" hidden>
             <button data-drive="nitro" type="button" disabled>
               <span><strong>НИТРО</strong><b data-drive="nitroAmount"></b></span>
               <i class="drive-nitro-meter"><i data-drive="nitroFill"></i></i>
+              <svg class="drive-nitro-ring" data-drive="nitroRing" viewBox="0 0 80 80" aria-hidden="true">
+                <circle data-drive="nitroArc" cx="40" cy="40" r="37" pathLength="100" stroke-dasharray="100" transform="rotate(-90 40 40)"/>
+              </svg>
             </button>
           </div>
         </footer>
@@ -226,8 +229,8 @@
               <section aria-labelledby="drive-pause-controls">
                 <h3 id="drive-pause-controls">УПРАВЛЕНИЕ</h3>
                 <dl class="control-list">
-                  <dt>Руль</dt><dd><kbd>←</kbd> <kbd>→</kbd> или <kbd>A</kbd> <kbd>D</kbd><br>Кнопки <b>←</b> <b>→</b> на экране</dd>
-                  <dt>Газ</dt><dd>Удерживай <kbd>W</kbd>, <kbd>↑</kbd> или кнопку «ГАЗ» после первого рывка с нитро</dd>
+                  <dt>Руль</dt><dd><span class="drive-desktop-only"><kbd>←</kbd> <kbd>→</kbd> или <kbd>A</kbd> <kbd>D</kbd><br>Кнопки <b>←</b> <b>→</b> на экране</span><span class="drive-touch-only">Кнопки «Влево» и «Вправо» под левым пальцем</span></dd>
+                  <dt>Газ</dt><dd><span class="drive-desktop-only">Удерживай <kbd>W</kbd>, <kbd>↑</kbd> или кнопку «ГАЗ» после первого рывка с нитро</span><span class="drive-touch-only">Машина разгоняется сама</span></dd>
                   <dt>Пауза</dt><dd><kbd>Esc</kbd> или <kbd>P</kbd><br>Кнопка <b>Ⅱ</b> на экране</dd>
                 </dl>
                 <p>Красная линия показывает, где пахан.</p>
@@ -235,7 +238,7 @@
               <section aria-labelledby="drive-pause-boosts">
                 <h3 id="drive-pause-boosts">БУСТЫ</h3>
                 <div class="power-list">
-                  <div><div><b>Нитро</b><span>Удерживай <kbd>Shift</kbd> или кнопку «НИТРО», чтобы оторваться от пахана. Полоса на кнопке показывает запас.</span></div></div>
+                  <div><div><b>Нитро</b><span class="drive-desktop-only">Удерживай <kbd>Shift</kbd> или кнопку «НИТРО», чтобы оторваться от пахана. Полоса на кнопке показывает запас.</span><span class="drive-touch-only">Удерживай «НИТРО» правым пальцем. Синяя дуга показывает запас.</span></div></div>
                 </div>
               </section>
             </div>

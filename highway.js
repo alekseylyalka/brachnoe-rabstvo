@@ -48,7 +48,9 @@ window.WeddingDrive = class WeddingDrive {
     this.phase = "idle";
     this.steering = new Set();
     this.throttleKeys = new Set();
-    this.steeringPointers = new Map();
+    this.controlPointers = new Map();
+    this.pedalKeys = new Set();
+    this.mobileControls = matchMedia("(pointer: coarse)");
     this.ui = Object.fromEntries([...root.querySelectorAll("[data-drive]")].map(el=>[el.dataset.drive,el]));
     for (const stop of WeddingDrive.stops) {
       const marker = document.createElement("li");
@@ -67,8 +69,8 @@ window.WeddingDrive = class WeddingDrive {
     });
     this.bindSteering(left,-1);
     this.bindSteering(right,1);
-    this.bindPedal(nitro,"touchNitro");
-    this.bindPedal(throttle,"touchThrottle");
+    this.bindPedal(nitro);
+    this.bindPedal(throttle);
     track.addEventListener("ended",()=>this.advanceTo(this.duration));
     track.addEventListener("error",()=>{
       if (this.phase==="driving") this.pause("Не удалось продолжить воспроизведение трека.");
@@ -146,11 +148,27 @@ window.WeddingDrive = class WeddingDrive {
   }
 
   clearControls() {
-    this.shiftHeld = this.touchNitro = this.touchThrottle = false;
+    this.shiftHeld = false;
     this.steering.clear();
     this.throttleKeys.clear();
-    this.steeringPointers.clear();
+    this.pedalKeys.clear();
+    for (const [pointerId,button] of this.controlPointers) {
+      if (button.hasPointerCapture(pointerId)) button.releasePointerCapture(pointerId);
+    }
+    this.controlPointers.clear();
     this.tapUntil = 0;
+  }
+
+  held(button) {
+    if (this.pedalKeys.has(button)) return true;
+    for (const control of this.controlPointers.values()) {
+      if (control===button) return true;
+    }
+    return false;
+  }
+
+  fullThrottle() {
+    return this.mobileControls.matches || this.throttleKeys.size>0 || this.held(this.ui.throttle);
   }
 
   tapSteering(direction) {
@@ -159,38 +177,41 @@ window.WeddingDrive = class WeddingDrive {
     this.tapUntil = this.state.elapsed+.115;
   }
 
-  bindSteering(button,direction) {
+  bindPointer(button,onPress,onCancel) {
     button.addEventListener("pointerdown",event=>{
-      if (event.button!==0 || this.phase!=="driving") return;
+      if (event.button!==0 || this.phase!=="driving" || this.state.finishTime!==null) return;
+      event.preventDefault();
       button.setPointerCapture(event.pointerId);
-      this.steeringPointers.set(event.pointerId,direction);
-      this.tapSteering(direction);
+      this.controlPointers.set(event.pointerId,button);
+      onPress?.();
     });
     for (const type of ["pointerup","pointercancel","lostpointercapture"]) {
-      button.addEventListener(type,event=>this.steeringPointers.delete(event.pointerId));
+      button.addEventListener(type,event=>{
+        if (this.controlPointers.get(event.pointerId)!==button) return;
+        this.controlPointers.delete(event.pointerId);
+        if (type!=="pointerup") onCancel?.();
+      });
     }
+  }
+
+  bindSteering(button,direction) {
+    this.bindPointer(button,()=>this.tapSteering(direction),()=>{
+      if (this.tapDirection===direction) this.tapUntil = 0;
+    });
     button.addEventListener("click",event=>{
       if (event.detail===0) this.tapSteering(direction);
     });
   }
 
-  bindPedal(button,control) {
-    button.addEventListener("pointerdown",event=>{
-      if (event.button!==0 || this.phase!=="driving") return;
-      event.preventDefault();
-      button.setPointerCapture(event.pointerId);
-      this[control] = true;
-    });
-    for (const type of ["pointerup","pointercancel","lostpointercapture"]) {
-      button.addEventListener(type,()=>{ this[control] = false; });
-    }
+  bindPedal(button) {
+    this.bindPointer(button);
     button.addEventListener("keydown",event=>{
       if ((event.code==="Space" || event.code==="Enter") && this.phase==="driving") {
         event.preventDefault();
-        this[control] = true;
+        this.pedalKeys.add(button);
       }
     });
-    for (const type of ["keyup","blur"]) button.addEventListener(type,()=>{ this[control] = false; });
+    for (const type of ["keyup","blur"]) button.addEventListener(type,()=>this.pedalKeys.delete(button));
   }
 
   keydown(event) {
@@ -454,9 +475,10 @@ window.WeddingDrive = class WeddingDrive {
 
   steer(step,blockers) {
     const {state} = this;
-    const directions = [...Array.from(this.steering,key=>WeddingDrive.steeringKeys[key]),...this.steeringPointers.values()];
-    const steer = Number(directions.includes(1))-Number(directions.includes(-1));
-    const input = state.finishTime!==null ? 0 : directions.length ? steer : state.elapsed<this.tapUntil ? this.tapDirection : 0;
+    const left = this.steering.has("ArrowLeft") || this.steering.has("KeyA") || this.held(this.ui.left);
+    const right = this.steering.has("ArrowRight") || this.steering.has("KeyD") || this.held(this.ui.right);
+    const steer = Number(right)-Number(left);
+    const input = left || right ? steer : state.elapsed<this.tapUntil ? this.tapDirection : 0;
     const authority = Math.min(1,state.speed/6);
     const target = input*(state.isTruck ? 7.25 : 8.2)*authority;
     state.lateral += (target-state.lateral)*(1-Math.exp(-(input ? 10 : 13)*step));
@@ -490,7 +512,7 @@ window.WeddingDrive = class WeddingDrive {
 
   travel(step,burn,blockers,hull) {
     const {state} = this;
-    const throttle = this.throttleKeys.size || this.touchThrottle;
+    const throttle = this.fullThrottle();
     const cruise = !state.speedUnlocked;
     const target = cruise ? WeddingDrive.cruiseSpeed : burn ? state.boostSpeed : throttle ? state.topSpeed : 0;
     const acceleration = state.isTruck ? 1.85 : 2.15;
@@ -563,7 +585,7 @@ window.WeddingDrive = class WeddingDrive {
     while (this.phase==="driving" && state.elapsed<time) {
       const before = state.elapsed;
       const unlocked = before>=WeddingDrive.nitroUnlock;
-      const use = unlocked && state.finishTime===null && (this.shiftHeld || this.touchNitro) && state.reserve>0;
+      const use = unlocked && state.finishTime===null && (this.shiftHeld || this.held(this.ui.nitro)) && state.reserve>0;
       state.elapsed = Math.min(time,before+.025,
         unlocked ? Infinity : WeddingDrive.nitroUnlock,
         before<this.duration ? this.duration : Infinity,
@@ -572,7 +594,7 @@ window.WeddingDrive = class WeddingDrive {
       const burn = use ? step : 0;
       state.reserve = Math.max(0,state.reserve-burn);
       if (state.reserve<1e-9) state.reserve = 0;
-      if (burn>0) state.speedUnlocked = true;
+      if (this.mobileControls.matches || burn>0) state.speedUnlocked = true;
       state.boost += (burn/step-state.boost)*(1-Math.exp(-(burn ? 8 : 5)*step));
       state.impact = Math.max(0,state.impact-step);
       const beforeSteering = this.playerHull(state.heading);
@@ -603,7 +625,7 @@ window.WeddingDrive = class WeddingDrive {
     const playerSide = chase.x>state.x ? hull.right : -hull.left;
     const sameLane = side<playerSide+body.width+.10;
     const nearRear = gap>=0 && gap<hull.rear+body.front+6.2;
-    const coastingSlowly = state.speedUnlocked && !this.throttleKeys.size && !this.touchThrottle && state.roadSpeed<15;
+    const coastingSlowly = state.speedUnlocked && !this.fullThrottle() && state.roadSpeed<15;
     const hadTimeToEscape = state.elapsed>=5.65;
     if (!coastingSlowly && !hadTimeToEscape && !(sameLane && nearRear)) return;
     if (gap < (coastingSlowly ? -35 : -15) || gap>hull.rear+body.front+5.9) return;
@@ -678,6 +700,10 @@ window.WeddingDrive = class WeddingDrive {
 
   updateHud(force=false) {
     const {state,ui} = this;
+    if (state.nitro && this.mobileControls.matches) {
+      ui.nitroRing.toggleAttribute("hidden",state.reserve===0);
+      ui.nitroArc.setAttribute("stroke-dashoffset",100*(1-state.reserve/state.nitro));
+    }
     const seconds = state.elapsed;
     const progress = state.finishTime===null ? state.distance/state.finishMeters : 1;
     if (!force && seconds-this.lastHudTime<.075) return;
@@ -695,7 +721,7 @@ window.WeddingDrive = class WeddingDrive {
     const live = this.phase==="driving" && state.finishTime===null;
     ui.impact.hidden = !live || state.impact<.59;
     ui.impact.textContent = state.speedUnlocked ? "КОНТАКТ · СБРОС СКОРОСТИ" : "КОНТАКТ";
-    ui.throttle.classList.toggle("engaged",live && state.speedUnlocked && Boolean(this.throttleKeys.size || this.touchThrottle));
+    ui.throttle.classList.toggle("engaged",live && state.speedUnlocked && this.fullThrottle());
     ui.throttle.setAttribute("aria-disabled",String(!live || !state.speedUnlocked));
     const unlocked = seconds>=WeddingDrive.nitroUnlock;
     if (state.nitro) {
