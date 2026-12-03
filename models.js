@@ -149,20 +149,65 @@ window.WeddingModels = (() => {
   const soleThickness = .047;
   const jumpSoleHeight = heelHeight+airborneFootLift-soleOffset-soleThickness/2;
 
+  const beerJacket = new Mesh();
+  {
+    const profile = [
+      [.77,.242,.169,0,"a76a24"],
+      [.89,.293,.200,.010,"c68a2b"],
+      [1.035,.328,.213,.016,["e6a438","d9982f","e8ae43","d69328","e9aa37"]],
+      [1.145,.342,.221,.024,["efb74f","eab14c","f3c261","e5a944","f0bc55"]],
+      [1.222,.347,.223,.037,["f4d18c","f4daa4","fae5c1","efc779","f7dbab"]],
+      [1.301,.347,.224,.017,"f5e1c4"],
+      [1.397,.330,.211,0,"fff0da"],
+      [1.478,.239,.157,0,"f5e2c6"]
+    ];
+    let lower;
+    for (const [y,rx,rz,ripple,color] of profile) {
+      const upper=rings.get(10).map(([x,z],i)=>[rx*x,y+ripple*Math.sin(i*tau*.3),rz*z]);
+      if (lower) beerJacket.connect(lower,upper,color);
+      else beerJacket.faces.push([upper,color]);
+      lower=upper;
+    }
+    beerJacket.faces.push([lower.slice().reverse(),"f4e3ca"]);
+    for (const side of [-1,1]) {
+      beerJacket.tube([side*.155,1.458,.146],[side*.044,1.275,.222],.058,.029,"fff5e3",5);
+    }
+    for (const y of [.91,1.015,1.12]) {
+      beerJacket.box(.024,y,.219,.026,.026,.013,"a96622");
+    }
+    // Break up the amber-to-cream edge with a few bubbles on both sides of the jacket.
+    for (const [angle,y,size] of [[.72,1.135,.018],[1.3,1.191,.020],[1.67,1.155,.017],
+      [2.26,1.178,.021],[3.82,1.160,.019],[4.18,1.202,.021],[4.62,1.143,.016],
+      [4.98,1.185,.020],[5.29,1.128,.014],[5.63,1.177,.023]]) {
+      const c=Math.cos(angle), s=Math.sin(angle);
+      const bubble=rings.get(5).map(([u,v])=>[.347*c+size*s*u,y+size*v,.225*s-size*c*u]);
+      beerJacket.faces.push([bubble,"ffe0a2"]);
+    }
+  }
+
   function runner(time,{airborne=false,shield=false,slide=0,mount=0,lean=0,jump=null,landing=0,
     kuzy=false,magnetHeld=false,throwAge=Infinity,walk=false,resist=0}={}) {
     const m=new Mesh();
     const body=new Mesh();
     const headMesh=resist ? new Mesh() : body;
     const brace=Math.abs(resist);
-    const gait=Math.sin(time*15);
-    const bounce=(airborne?0:Math.abs(gait)*(walk?.027:.063))*(1-slide)*(1-mount);
+    const cycle=time*15;
+    const gait=Math.sin(cycle);
+    const swap=Math.cos(cycle);
+    const running=!kuzy&&!walk;
+    const runWeight=running&&!airborne ? (1-slide)*(1-mount) : 0;
+    const bounce=(airborne?0:Math.abs(gait)*(walk?.027:.063))*(1-slide)*(1-mount)+
+      .023*swap*swap*runWeight;
     const skin=kuzy?"87543d":"d3a07d", shirt=kuzy?"fffefa":"f8e6ce";
-    const hair=kuzy?"30232a":"262a38", jeans=kuzy?"554f67":"344e62";
+    const hair=kuzy?"30232a":"3d271f", trousers=kuzy?"554f67":"d59932";
     const compression=landing*(1-slide)*(1-mount);
     const hipHeight=.83+bounce-.59*slide-.15*mount-.12*compression;
     const hipZ=.04*mount+.02*slide;
-    const angle=-1.07*slide+.30*mount-.173*brace+(jump ? .17*jump.lift-.28*jump.descent : .24*compression);
+    const hipSway=.038*swap*runWeight;
+    const chestTurn=.14*gait*runWeight;
+    const chestCos=Math.cos(chestTurn), chestSin=Math.sin(chestTurn);
+    const angle=-1.07*slide+.30*mount-.173*brace+(.078+.024*Math.cos(cycle*2))*runWeight+
+      (jump ? .17*jump.lift-.28*jump.descent : .24*compression);
     const headAngle=angle+.36*slide-.15*mount-.08*brace;
     const glance = kuzy ? 1.17+.17*Math.sin(time*3.4) : 0;
     const headCos=Math.cos(glance), headSin=Math.sin(glance);
@@ -171,8 +216,12 @@ window.WeddingModels = (() => {
       const head=Math.max(0,y-1.56);
       const a=head>0?headAngle:angle;
       if (kuzy && head>0) [x,z]=[x*headCos+z*headSin,z*headCos-x*headSin];
+      if (runWeight) {
+        const chest=Math.max(0,Math.min(1,(y-.83)/.58));
+        [x,z]=[x+chest*(x*(chestCos-1)+z*chestSin),z+chest*(z*(chestCos-1)-x*chestSin)];
+      }
       return [
-        x+lean*(y-.66)*.16*(1-slide),
+        x+hipSway+lean*(y-.66)*.16*(1-slide),
         hipHeight+torso*Math.cos(angle)+head*Math.cos(headAngle)-z*Math.sin(a),
         hipZ+torso*Math.sin(angle)+head*Math.sin(headAngle)+z*Math.cos(a)
       ];
@@ -185,10 +234,8 @@ window.WeddingModels = (() => {
           body.tube([side*.218,1.276,edge*.143],[side*.197,1.426,edge*.118],.071,.065,shirt,5);
         }
       }
-    } else {
-      body.lathe(0,0,[[.81,.23,.16],[.99,.31,.19],[1.39,.34,.22],[1.47,.24,.16]],shirt);
     }
-    body.lathe(0,0,[[.75,.22,.15],[.94,.265,.17]],"26374b");
+    body.lathe(0,0,[[.75,.22,.15],[.94,.265,.17]],kuzy?"26374b":"a66d22");
     body.tube([0,1.40,0],[0,1.59,0],.13,.13,skin);
     headMesh.egg(0,1.78,-.055,.285,.327,.255,hair,10);
     headMesh.egg(0,1.76,.060,.238,.284,.218,skin,10);
@@ -196,32 +243,32 @@ window.WeddingModels = (() => {
     headMesh.egg(0,1.725,.278,.061,.049,.045,kuzy?"a57056":"dda881",6);
     if (brace) headMesh.egg(.009,1.617,.247,.074,.017+.029*brace,.016,"693b3e",8);
     else headMesh.box(0,1.62,.237,.125,.026,.014,kuzy?"5e3736":"785755");
-    if (!kuzy) {
-      headMesh.box(0,1.98,.253,.31,.047,.055,"54687c");
-      headMesh.box(0,1.98,.286,.122,.042,.033,"c5bfad");
-    }
     for (const side of [-1,1]) {
       const stride=side*gait;
+      const drive=-stride*runWeight;
       const tuck=jump ? jump.tuck*(1-slide) : 0;
-      const step=airborne ? .16+side*(.10+.15*tuck) : stride*(walk?.28:.34);
-      const lift=airborne ? airborneFootLift+(side>0?.23*tuck:0) : Math.max(0,stride)*(walk?.10:.19);
+      const step=airborne ? .16+side*(.10+.15*tuck) : stride*(walk?.28:running?.40:.34);
+      const footSwing=Math.max(0,side*swap);
+      const footLift=running ? .245*footSwing*footSwing : Math.max(0,stride)*(walk?.10:.19);
+      const lift=airborne ? airborneFootLift+(side>0?.23*tuck:0) : footLift;
       const hip=posePoint([side*.133,.83,0]);
-      const knee=blend(blend([side*.143,.48+bounce+lift*.4,step*.70+.094],
+      const knee=blend(blend([side*.143,.48+bounce+lift*.4,step*.70+.094+.075*footSwing*runWeight],
         [side*.155,side>0?.37:.225,side>0?.35:.42],slide),[side*.37,.51,.37],mount);
       const heel=blend(blend([side*.15,heelHeight+lift,step-.053],
         [side*.165,.14,side>0?.60:.81],slide),[side*.341,.215,.30],mount);
-      m.tube(hip,knee,.118,.101,jeans);
-      m.tube(knee,heel,.101,.082,jeans);
-      m.egg(heel[0],heel[1]-.039,heel[2]+.061,.113,.102,.205,"8c563d",7);
-      m.box(heel[0],heel[1]-soleOffset,heel[2]+.067,.178,soleThickness,.29,"493137");
-      m.box(heel[0],heel[1]-.014,heel[2]+.176,.130,.035,.055,"4b7955");
+      m.tube(hip,knee,.118,.101,trousers);
+      m.tube(knee,heel,.101,.082,trousers);
+      m.egg(heel[0],heel[1]-.039,heel[2]+.061,.113,.102,.205,kuzy?"8c563d":"eee1c8",7);
+      m.box(heel[0],heel[1]-soleOffset,heel[2]+.067,.178,soleThickness,.29,kuzy?"493137":"806344");
+      m.box(heel[0],heel[1]-.014,heel[2]+.176,.130,.035,.055,kuzy?"4b7955":"fff5e0");
       const shoulder=posePoint([side*.282,1.36,0]);
       const swing=jump ? (.30*jump.lift+.27*jump.tuck-.23*jump.descent)*(1-slide) : 0;
       const upper=blend(blend([side*(.39+.12*swing),1.23+bounce+swing*.35,-stride*.105],
         [side*.37,.41,-.37],slide),[side*.36,1.02,.24],mount);
-      const elbow=blend(blend([side*(.42+.35*swing),1.05+bounce+swing*.41,-stride*.30+swing*.24],
+      const elbow=blend(blend([side*(.42+.35*swing),1.05+bounce+swing*.41+.064*drive,-stride*.30+swing*.24+.082*drive],
         [side*.45,side>0?.33:.21,-.36],slide),[side*.33,.80,.36],mount);
-      const hand=blend(blend([side*(.408+.42*swing),(walk?.88:1.14)+bounce+(airborne?.11:0)+swing*.61,(walk?.02:.15)-stride*.30+swing*.27],
+      const hand=blend(blend([side*(.408+.42*swing-.045*drive),(walk?.88:1.14)+bounce+(airborne?.11:0)+swing*.61+.14*drive,
+        (walk?.02:.15)-stride*.30+swing*.27+.15*drive],
         [side*.45,side>0?.40:.103,side>0?.10:-.15],slide),[side*.145,.60,.71],mount);
       if (brace) {
         const nearSide=side*Math.sign(resist);
@@ -256,8 +303,15 @@ window.WeddingModels = (() => {
         m.add(items.waterPipe,vertex=>sum(grip,hold(vertex)));
       }
       m.tube(shoulder,upper,.13,.105,kuzy?skin:shirt);
-      m.tube(upper,elbow,.088,.071,skin);
-      m.tube(elbow,hand,.072,.064,skin);
+      if (kuzy) {
+        m.tube(upper,elbow,.088,.071,skin);
+        m.tube(elbow,hand,.072,.064,skin);
+      } else {
+        const cuff=blend(elbow,hand,.83);
+        m.tube(upper,elbow,.107,.090,"efcf98");
+        m.tube(elbow,cuff,.091,.063,"dfa034");
+        m.tube(cuff,hand,.063,.053,skin);
+      }
       m.egg(...hand,.078,.068,.075-.026*brace,skin,6);
       if (brace) {
         for (let finger=0;finger<4;finger++) {
@@ -271,8 +325,9 @@ window.WeddingModels = (() => {
       headMesh.egg(side*.112-.019*resist,1.79-.003*brace,.272,.030,.034,.018,"47393a",6);
       if (brace) headMesh.tube([side*.066,1.873,.260],[side*.164,1.852,.244],.021,.017,hair,6);
       if (!kuzy) {
-        headMesh.egg(side*.241,1.56,-.122,.109,.355,.125,hair,7);
-        headMesh.egg(side*.285,1.57,.029,.053,.295,.092,"354052",6);
+        const hairSway=.037*Math.sin(cycle-.9)*runWeight;
+        headMesh.egg(side*.241+hairSway,1.56,-.122,.109,.355,.125,hair,7);
+        headMesh.egg(side*.277+hairSway,1.59,.021,.059,.269,.094,"523529",6);
       }
     }
     if (kuzy) {
@@ -293,9 +348,6 @@ window.WeddingModels = (() => {
         body.tube([side*.145,1.411,.194],[side*.065,1.347,.214],.010,.010,"eddcba",5);
         body.tube([side*.065,1.347,.214],[0,1.334,.223],.010,.010,"eddcba",5);
       }
-    } else {
-      body.box(0,1.205,.204,.29,.177,.035,"354650");
-      body.box(0,1.191,.226,.129,.157,.045,"c88244");
     }
     if (shield) {
       body.lathe(0,-.07,[[1.52,.25,.20],[1.72,.31,.25],[1.94,.28,.24],[2.07,.20,.17],[2.125,.035,.044]],"45394f",10);
@@ -303,6 +355,7 @@ window.WeddingModels = (() => {
       body.egg(-.05,1.978,.18,.14,.097,.115,hair,6);
       for (const side of [-1,1]) body.egg(side*.10,1.81,.256,.037,.029,.019,"493a3c",6);
     }
+    if (!kuzy) m.add(beerJacket,posePoint);
     m.add(body,posePoint);
     if (resist) {
       const c=Math.cos(1.03*resist),s=Math.sin(1.03*resist);
@@ -333,6 +386,7 @@ window.WeddingModels = (() => {
     const upper=posed ? new Mesh() : m;
     const cycle=time*13.4, pace=Math.sin(cycle);
     const bob=posed ? Math.abs(pace)*.074*rush : Math.abs(pace)*.050;
+    const hairSway=.035*Math.sin(cycle-.9)*rush;
     const hair="38262d", skin="dbab91";
     const skirt=["f1ddc2","fff3e0","dbbea0","f5dfc8","fff8e8","e7c8ac"];
     dress.lathe(0,-.06,[[.022,.76,.50],[.14,.76,.49],[.39,.66,.45],[.67,.55,.39],[.87,.45,.344],[1.06+bob,.35,.29]],skirt,12);
@@ -343,13 +397,14 @@ window.WeddingModels = (() => {
     upper.egg(0,1.625+bob,-.050,.218,.259,.186,hair,8);
     upper.egg(0,1.62+bob,.048,.196,.214,.175,skin,8);
     upper.egg(-.06,1.77+bob,.025,.149,.103,.155,hair,8);
-    upper.egg(0,1.44+bob,-.145,.176,.37,.127,"3f2c32",10);
+    upper.egg(hairSway,1.44+bob,-.145,.176,.37,.127,"3f2c32",10);
     for (const side of [-1,1]) {
       const step=side*pace;
       const swing=step*(posed ? -.29*rush : .20);
-      const elbow=blend([side*(.45-.055*rush),1.12+bob+.10*rush,swing],
+      const armLift=Math.max(0,-step)*rush;
+      const elbow=blend([side*(.45-.055*rush),1.12+bob+.10*rush+.056*armLift,swing],
         [side*.40,1.27,.19],kiss);
-      const hand=blend([side*(.457-.075*rush),1.00+bob+.23*rush,.176+swing*1.39],
+      const hand=blend([side*(.457-.075*rush),1.00+bob+.23*rush+.094*armLift,.176+swing*1.39],
         [side*.34,1.33+side*.05,.46],kiss);
       if (!posed) hand[2]=.176+swing;
       upper.tube([side*.267,1.355+bob,.01],elbow,.104,.072,skin);

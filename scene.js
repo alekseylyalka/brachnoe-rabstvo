@@ -2598,7 +2598,8 @@ window.WeddingScene = class WeddingScene {
     } else if (kuzy) {
       mesh=WeddingModels.runner(state.brideStride,{kuzy:true,lean:state.brideLean});
     } else {
-      mesh=this.gaitMesh((menu?time:state.brideStride)+.16,13.4,this.brideGait,WeddingModels.bride);
+      mesh=this.gaitMesh((menu?time:state.brideStride)+.16,13.4,this.brideGait,
+        stride=>WeddingModels.bride(stride,{rush:.76}));
     }
     const tilt=runner?.10*state.slide+.095*state.mount*Math.sin(time*5):-.085*state.brideLean;
     // Scale around the mesh's foot-level origin, keeping its world position and jump height.
