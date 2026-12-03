@@ -3002,8 +3002,8 @@ window.WeddingScene = class WeddingScene {
     this.previousFrame=elapsed;
     const altitude=state.flying?1:Math.min(.68,state.groundY*.26+Math.max(0,state.playerY-state.groundY)*.055);
     const lineupFraming=garden ? Math.max(0,Math.min(1,1-state.yardAhead/55)) : 0;
-    // Limit the portrait camera’s sideways travel so the opposite lane stays in view.
-    const cameraFollow=(closeCamera?.075:portraitRun?.22:.46)*(1-lineupFraming)+.12*lineupFraming;
+    // Follow lane changes while leaving room to see the opposite lane ahead.
+    const cameraFollow=(closeCamera?.26:portraitRun?.22:.46)*(1-lineupFraming)+.12*lineupFraming;
     this.cameraRise+=((menu?0:altitude)-this.cameraRise)*(1-Math.exp(-5.5*dt));
     this.cameraX+=((menu?0:state.x*cameraFollow)-this.cameraX)*(1-Math.exp(-11*dt));
     this.cameraDepth=menu?0:closeCamera?2.90:.56;

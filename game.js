@@ -21,7 +21,8 @@
   const hallFlightHeight = 3.18;
   const gardenFlightHeight = 6.20;
   const chaseDistance = 2.84;
-  const portraitChaseOffset = .45;
+  const weddingChaseOffset = .55;
+  const portraitChaseOffset = .85;
   const brideRetreatDistance = 4;
   // Include the flared skirt and the extra depth it sweeps while turning.
   const brideHalfWidth = 1.43;
@@ -235,7 +236,8 @@
     }).catch(() => null);
   const inHeaven = () => portal?.active === true;
   const currentMotion = () => inHeaven() ? portal.motion : routeMotion;
-  const brideFollowDistance = () => chaseDistance+(scene.portrait && !inHeaven()?portraitChaseOffset:0);
+  const brideFollowDistance = () => inHeaven() ? chaseDistance :
+    chaseDistance+weddingChaseOffset+(scene.portrait?portraitChaseOffset:0);
   const isCash = kind => kind === "note" || kind === "roof" || kind === "air";
   const isVehicle = kind => kind === "truck" || kind === "police";
 
