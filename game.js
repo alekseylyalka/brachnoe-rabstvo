@@ -49,7 +49,7 @@
   };
   const trackDuration = 192.329;
   const highwayStart = trackDuration-8;
-  const initialSpeed = 20.88;
+  const initialSpeed = 15.66;
   const baseAcceleration = .042;
   const heavenBaseSpeed = 11.6;
   function makeMotion(initial, acceleration, openingAcceleration = 0) {
@@ -177,7 +177,6 @@
   let runReward = null;
   const paintingExposure = new Map();
   let previousPaintingFrame = -Infinity;
-  let unlocked = readLocal("garden",false);
   let lane = 0;
   let x = 0;
   let brideX = 0;
@@ -499,7 +498,7 @@
       atCampus ? "Коридор Гауманки" : "Свадебная трасса с тремя дорожками");
     ui.overlay.classList.toggle("finished",next === "lost");
     ui.results.hidden = next !== "lost";
-    ui.secondary.hidden = next !== "lost" || !unlocked;
+    ui.secondary.hidden = next !== "lost";
     ui["pause-resume"].disabled = false;
     if (enteringPause) {
       ui["runner-pause"].scrollTop = 0;
@@ -514,7 +513,7 @@
 
     const stateCopy = {
       loading: ["СВАДЕБНЫЙ РАННЕР","Готовим","забег","Загружаем музыку и оформление трассы.",""],
-      lost: ["ЗАБЕГ ОКОНЧЕН","Невеста","догнала",lossReason,"Ещё раз"],
+      lost: ["ЗАБЕГ ОКОНЧЕН","Невеста","догнала",lossReason,"Начать заново"],
       error: ["МУЗЫКА НЕ ЗАГРУЗИЛАСЬ","Не удалось","начать забег","Проверь, что файл assets/wedding.mp3 на месте, и попробуй ещё раз.","Повторить"]
     }[next];
     ui.eyebrow.querySelector("span").textContent = stateCopy[0];
@@ -1171,8 +1170,6 @@
 
   function enterGarden() {
     garden = true;
-    unlocked = true;
-    writeLocal("garden",true);
     updateRoute();
     flash = .64;
     notify("Свадебный сад",2.8);
@@ -1849,7 +1846,7 @@
     });
   }
   ui.primary.addEventListener("click",() => begin());
-  ui.secondary.addEventListener("click",() => begin(true));
+  ui.secondary.addEventListener("click",returnToMenu);
   ui.pause.addEventListener("click",pause);
   ui["pause-resume"].addEventListener("click",resume);
   ui["pause-restart"].addEventListener("click",() => begin());
