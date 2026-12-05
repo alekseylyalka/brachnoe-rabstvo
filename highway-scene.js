@@ -26,29 +26,92 @@ window.WeddingHighway = class WeddingHighway {
     sky.height = Math.round(p.h);
     const g = sky.getContext("2d"), {width:w,height:h} = sky;
     const gradient = g.createLinearGradient(0,0,0,horizon*1.23);
-    gradient.addColorStop(0,"#0a1024");
-    gradient.addColorStop(.66,"#1a2e4c");
-    gradient.addColorStop(1,"#536981");
+    gradient.addColorStop(0,"#080e20");
+    gradient.addColorStop(.42,"#182341");
+    gradient.addColorStop(.76,"#3a3b5a");
+    gradient.addColorStop(1,"#617187");
     g.fillStyle = gradient;
     g.fillRect(0,0,w,h);
-    for (let i=0;i<92;i++) {
-      const x = p.rnd(i+80)*w, y = p.rnd(i+190)*horizon;
-      g.fillStyle = `rgba(214,231,252,${.12+p.rnd(i+310)*.55})`;
-      const size = i%9===0 ? 1.45 : .78;
+    for (const [position,radius,color] of [[.16,.65,"#45838a69"],[.70,.47,"#d28e733d"]]) {
+      const x = w*position, reach = Math.max(w*radius,h*.21);
+      const light = g.createRadialGradient(x,horizon,0,x,horizon,reach);
+      light.addColorStop(0,color);
+      light.addColorStop(1,"#ffffff00");
+      g.fillStyle = light;
+      g.fillRect(0,0,w,horizon*1.3);
+    }
+    for (let i=0;i<82;i++) {
+      const x = p.rnd(i+80)*w, y = p.rnd(i+190)*horizon*.97;
+      g.fillStyle = `rgba(216,233,255,${(.17+p.rnd(i+310)*.52)*(1-y/horizon)})`;
+      const size = i%12===0 ? 1.7 : .83;
       g.fillRect(x,y,size,size);
     }
-    const moonX = w*.77, moonY = h*.155, moonRadius = Math.max(8,Math.min(w,h)*.021);
+    const moonX = w*.76, moonY = h*.142, moonRadius = Math.max(8,Math.min(w,h)*.024);
     const glow = g.createRadialGradient(moonX,moonY,moonRadius*.4,moonX,moonY,moonRadius*5);
-    glow.addColorStop(0,"#d8e9ff40");
+    glow.addColorStop(0,"#d8e9ff80");
+    glow.addColorStop(.33,"#a8c8f33a");
     glow.addColorStop(1,"#d8e9ff00");
     g.fillStyle = glow;
     g.fillRect(moonX-moonRadius*5,moonY-moonRadius*5,moonRadius*10,moonRadius*10);
     g.beginPath();
     g.arc(moonX,moonY,moonRadius,0,Math.PI*2);
-    g.fillStyle = "#d7e5f2";
+    const moon = g.createLinearGradient(moonX-moonRadius,moonY-moonRadius,moonX+moonRadius,moonY+moonRadius);
+    moon.addColorStop(0,"#fff3dc");
+    moon.addColorStop(1,"#a9c2e0");
+    g.fillStyle = moon;
+    g.fill();
+    g.save();
+    g.clip();
+    for (const [x,y,size] of [[-.40,.16,.28],[.27,-.23,.38],[.32,.42,.19]]) {
+      g.beginPath();
+      g.ellipse(moonX+x*moonRadius,moonY+y*moonRadius,moonRadius*size,moonRadius*size*.61,-.3,0,Math.PI*2);
+      g.fillStyle = "#52719730";
+      g.fill();
+    }
+    g.restore();
+
+    for (const [x,y,width,depth] of [[-.12,.50,.66,.046],[.32,.77,.77,.054],[.54,.58,.64,.035],[-.09,.86,.54,.041]]) {
+      const start = x*w, end = (x+width)*w, base = y*horizon, thickness = depth*horizon;
+      const cloud = g.createLinearGradient(start,0,end,0);
+      cloud.addColorStop(0,"#312b4c00");
+      cloud.addColorStop(.53,"#24284482");
+      cloud.addColorStop(1,"#9d859900");
+      g.fillStyle = cloud;
+      g.beginPath();
+      g.moveTo(start,base+thickness);
+      g.bezierCurveTo(start+w*.14,base-thickness,end-w*.19,base-thickness*1.5,end,base);
+      g.bezierCurveTo(end-w*.15,base+thickness*.25,start+w*.14,base+thickness*2.1,start,base+thickness);
+      g.fill();
+    }
+
+    const ridge = horizon+h*.023;
+    g.fillStyle = "#34485d";
+    g.beginPath();
+    g.moveTo(0,h);
+    for (let i=0;i<=30;i++) {
+      const x = i/30;
+      const height = .021+.014*Math.sin(x*11+.5)+.011*Math.sin(x*24)+.006*p.rnd(491+i);
+      g.lineTo(x*w,ridge-h*height);
+    }
+    g.lineTo(w,h);
     g.fill();
 
-    for (const [layer,color] of ["#263c55","#1d3147","#132637","#0d1b2b"].entries()) {
+    // Warm windows pick out two distant roadside settlements through gaps in the trees.
+    g.fillStyle = "#25394d";
+    for (let i=0;i<33;i++) {
+      const x = w*((i<15 ? .17 : .62)+p.rnd(941+i)*.20);
+      const width = Math.max(3,w*(.007+p.rnd(701+i)*.011));
+      const height = h*(.013+p.rnd(541+i)*.022);
+      const roof = horizon-h*.009-height;
+      g.fillRect(x,roof,width,height+h*.045);
+      if (i%2===0) {
+        g.fillStyle = i%5===0 ? "#ffd5a68c" : "#dba5866e";
+        g.fillRect(x+width*.29,roof+height*.34,Math.max(1,width*.18),Math.max(1,h*.0028));
+        g.fillStyle = "#25394d";
+      }
+    }
+
+    for (const [layer,color] of ["#2b4054","#20384b","#172d3a","#10232d"].entries()) {
       const step = 4+layer*4;
       g.fillStyle = color;
       g.fillRect(0,horizon+h*(.015+layer*.006),w,h);
@@ -92,6 +155,10 @@ window.WeddingHighway = class WeddingHighway {
     surface.addColorStop(.28,"#243040");
     surface.addColorStop(1,"#151d29");
     p.plane(-26,26,near,horizon,-.018,"#101e2a");
+    for (const side of [-1,1]) {
+      p.plane(side*(shoulder+1.15),side*(shoulder+4.6),near,horizon,-.012,"#1b2b35");
+      p.plane(side*(shoulder+4.6),side*(shoulder+5.0),near,horizon,-.010,"#14242d");
+    }
     p.plane(-shoulder-1.2,shoulder+1.2,near,horizon,0,surface);
     for (const side of [-1,1]) {
       p.plane(side*shoulder,side*(shoulder+1.13),near,horizon,.004,"#293343");
@@ -130,12 +197,14 @@ window.WeddingHighway = class WeddingHighway {
     }
     g.restore();
 
+    this.roadsideMarkers(state,shoulder,entryStart,entryEnd);
     for (const side of [-1,1]) {
       const rail = side*(shoulder+.91);
       const sections = side<0 ? [[near,horizon]] : openedEdge;
       for (const [start,end] of sections) {
-        p.face([[rail,.56,start],[rail,.56,end],[rail,.80,end],[rail,.80,start]],"#4a5b6c");
-        p.face([[rail,.80,start],[rail,.80,end],[rail+side*.13,.80,end],[rail+side*.13,.80,start]],"#8597ad");
+        p.face([[rail,.54,start],[rail,.54,end],[rail,.62,end],[rail,.62,start]],"#304150");
+        p.face([[rail,.62,start],[rail,.62,end],[rail,.81,end],[rail,.81,start]],"#586c7a");
+        p.face([[rail,.81,start],[rail,.81,end],[rail+side*.15,.81,end],[rail+side*.15,.81,start]],"#8fa6b6");
       }
       for (let z=Math.floor((state.distance+near)/6)*6-state.distance;z<143;z+=6) {
         if (side>0 && z>=entryStart && z<=entryEnd) continue;
@@ -144,27 +213,64 @@ window.WeddingHighway = class WeddingHighway {
         p.edge([rail,.02,z],[rail,.57,z],"#344453",Math.max(.5,p.fx*.085/depth));
         const [x,y] = p.project(rail,.735,z);
         const r = Math.min(8,Math.max(.5,p.fx*.066/depth));
-        p.ellipse(x,y,r,r*.65,side===1 ? "#e3b884" : "#e68c8e");
+        p.ellipse(x,y,r,r*.56,side===1 ? "#ffd394" : "#ea9c89");
       }
+    }
+  }
+
+  roadsideMarkers(state,shoulder,entryStart,entryEnd) {
+    const p = this.painter;
+    const spacing = 26;
+    const first = Math.ceil((state.distance+p.cameraDepth-1)/spacing);
+    for (let post=first;post*spacing<state.distance+143;post++) {
+      const z = post*spacing-state.distance;
+      const side = post%2 ? -1 : 1;
+      if (side>0 && z>=entryStart-4 && z<=entryEnd+4) continue;
+      const x = side*(shoulder+1.64);
+      p.plane(x-.29,x+.29,z-.31,z+.31,-.004,"#293944");
+      p.face([[x-.14,.03,z],[x+.14,.03,z],[x+.14,.94,z],[x-.14,.94,z]],"#35434e");
+      p.face([[x-.14,.70,z-.015],[x+.14,.70,z-.015],[x+.14,.91,z-.015],[x-.14,.91,z-.015]],"#ffce87");
+      p.face([[x+.14,.03,z],[x+.14,.03,z+.22],[x+.14,.94,z+.22],[x+.14,.94,z]],"#53616a");
+
+      const verge = x+side*(1.9+p.rnd(post+29)*2.1);
+      const height = .50+p.rnd(post+313)*.55;
+      p.face([[verge-1.9,.015,z+3.0],[verge-1.1,height*.60,z+3.15],
+        [verge-.70,height*.23,z+3.0],[verge-.11,height,z+3.3],[verge+.34,height*.42,z+3.12],
+        [verge+.91,height*.73,z+3.17],[verge+1.5,.015,z+3.0]],"#263c3d");
     }
   }
 
   streetlights(state) {
     const p = this.painter, g = p.ctx;
     const near = Math.min(-13,p.cameraDepth-8);
-    for (let mile=Math.ceil((state.distance+near)/104)*104;mile<state.distance+155;mile+=104) {
-      const z = mile-state.distance, side = (mile/104)%2 ? -1 : 1;
-      const outer = side*9.0, lamp = side*6.2;
+    const spacing = 78;
+    const entrance = state.finishMeters-state.distance;
+    for (let post=Math.ceil((state.distance+near)/spacing);post*spacing<state.distance+155;post++) {
+      const z = post*spacing-state.distance, side = post%2 ? -1 : 1;
+      if (side>0 && z>=entrance+WeddingCampus.drivewayStart && z<=entrance+WeddingCampus.drivewayEnd) continue;
+      const outer = side*9.45, lamp = side*6.45;
       const depth = p.depth(7.4,z);
       if (depth<2) continue;
-      p.edge([outer,0,z],[outer,7.5,z],"#49586c",Math.max(1,p.fx*.13/depth));
-      p.edge([outer,7.5,z],[lamp,7.5,z],"#697786",Math.max(1,p.fx*.08/depth));
-      const [x,y] = p.project(lamp,7.48,z);
-      const radius = Math.min(43,Math.max(5,p.fx*1.7/depth));
-      g.globalAlpha = .72;
+      if (depth>10) {
+        const [groundX] = p.project(side*5.65,0,z);
+        const [,nearY] = p.project(side*5.65,0,z-6);
+        const [,farY] = p.project(side*5.65,0,z+6);
+        const spread = Math.min(140,p.fx*4.8/depth);
+        g.globalAlpha = .44;
+        g.drawImage(p.lampGlow,groundX-spread,(nearY+farY)*.5-(nearY-farY)*.6,
+          spread*2,(nearY-farY)*1.2);
+        g.globalAlpha = 1;
+      }
+      p.edge([outer,0,z],[outer,7.03,z],"#495c6d",Math.max(1,p.fx*.15/depth));
+      p.edge([outer,7.03,z],[outer-side*.68,7.58,z],"#687e88",Math.max(1,p.fx*.105/depth));
+      p.edge([outer-side*.68,7.58,z],[lamp,7.58,z],"#738995",Math.max(1,p.fx*.08/depth));
+      p.edge([lamp-side*.38,7.58,z],[lamp+side*.43,7.58,z],"#566570",Math.max(1,p.fx*.19/depth));
+      const [x,y] = p.project(lamp,7.51,z);
+      const radius = Math.min(46,Math.max(5,p.fx*1.85/depth));
+      g.globalAlpha = .76;
       g.drawImage(p.lampGlow,x-radius,y-radius,radius*2,radius*2);
       g.globalAlpha = 1;
-      p.ellipse(x,y,Math.max(1,radius*.14),Math.max(.5,radius*.047),"#fff2d1");
+      p.ellipse(x,y,Math.max(1,radius*.15),Math.max(.5,radius*.047),"#ffe1a3");
     }
   }
 
@@ -201,7 +307,14 @@ window.WeddingHighway = class WeddingHighway {
     if (p.watchPaintings) p.observePainting(image,picture);
     p.poly(picture,"#20325224");
     for (const offset of [-width*.32,width*.32]) {
-      const [px,py] = screen(offset,height/2+.17);
+      const fixtureY = height/2+.17;
+      p.poly([screen(offset-.24,fixtureY+.12),screen(offset+.24,fixtureY+.12),
+        screen(offset+.21,fixtureY-.17),screen(offset-.21,fixtureY-.17)],"#536479");
+      const [px,py] = screen(offset,fixtureY);
+      if (depth<150) {
+        const radius = Math.min(37,p.fx*1.36/depth);
+        g.drawImage(p.lampGlow,px-radius,py-radius*.62,radius*2,radius*1.75);
+      }
       p.ellipse(px,py,Math.max(1,p.fx*.17/depth),Math.max(.7,p.fy*.061/depth),"#ffe6b3");
     }
     g.restore();

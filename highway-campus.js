@@ -7,6 +7,8 @@ window.WeddingCampus = class WeddingCampus {
   static drivewayStart = -13;
   static drivewayEnd = 18;
   static approachTime = 3;
+  static pathLights = [-14.8,-10.5,-6.2];
+  static pathLightX = 5.85;
 
   static approach(start,meters,progress) {
     const t = 1-(1-progress)**2;
@@ -197,7 +199,28 @@ window.WeddingCampus = class WeddingCampus {
           mesh.egg(edge,.62,deck+(plant-1)*1.09,.60,.58,.68,
             plant===1 ? "425d56" : "394e4d",8);
         }
+        mesh.lathe(edge-side*.29,deck-.77,[[.85,.13,.15],[1.00,.28,.31],[1.13,.14,.15]],"b497b4",6);
+        mesh.lathe(edge-side*.25,deck+.58,[[.89,.14,.16],[1.05,.27,.25],[1.16,.13,.11]],"c3a0a9",6);
       }
+      for (const lampZ of WeddingCampus.pathLights) {
+        const lampX = side*WeddingCampus.pathLightX;
+        mesh.box(lampX,.12,lampZ,.44,.24,.44,"656c70");
+        mesh.box(lampX,.48,lampZ,.23,.58,.23,"414750");
+        mesh.box(lampX,.87,lampZ,.30,.23,.30,"ffd492");
+        mesh.box(lampX,1.02,lampZ,.39,.09,.39,"4b4d56");
+      }
+
+      const standardX = side*5.45, standardZ = -1.78;
+      mesh.box(standardX,.19,standardZ,.62,.38,.62,"8e9193");
+      mesh.tube([standardX,.34,standardZ],[standardX,4.34,standardZ],.061,.045,"8c7c62",6);
+      mesh.egg(standardX,4.40,standardZ,.095,.13,.095,"c5a36d",6);
+      mesh.box(standardX,4.07,standardZ,1.64,.073,.073,"a38861");
+      front(standardZ+.02,[[standardX-.70,3.99],[standardX+.70,3.99],[standardX+.70,2.38],
+        [standardX,2.04],[standardX-.70,2.38]],"2c6265");
+      front(standardZ-.01,[[standardX-.48,3.83],[standardX+.48,3.83],[standardX+.48,2.50],
+        [standardX,2.25],[standardX-.48,2.50]],"437c7c");
+      front(standardZ-.04,[[standardX,3.62],[standardX+.32,3.23],[standardX,2.88],
+        [standardX-.32,3.23]],"d8b27f");
     }
     this.mesh = mesh;
 
@@ -237,6 +260,22 @@ window.WeddingCampus = class WeddingCampus {
     }
     for (let line=depth(-16);line<z-1;line+=3.6*scale) {
       p.plane(left,right,line,line+.05,.031,"#353d48");
+    }
+    p.plane(x-3.10*scale,x+3.10*scale,depth(-18),depth(-1.65),.034,"#555862");
+    for (const side of [-1,1]) {
+      const border = x+side*2.99*scale;
+      const shoulder = border+side*.115*scale;
+      p.plane(border-.034*scale,border+.034*scale,depth(-18),depth(-1.65),.038,"#a08668");
+      p.plane(shoulder-.020*scale,shoulder+.020*scale,depth(-18),depth(-1.65),.038,"#6f6862");
+      for (const lampZ of WeddingCampus.pathLights) {
+        const lx = x+side*WeddingCampus.pathLightX*scale, lz = depth(lampZ);
+        p.face([[lx-1.42,.041,lz],[lx-.74,.041,lz-1.20],[lx+.74,.041,lz-1.20],
+          [lx+1.42,.041,lz],[lx+.74,.041,lz+1.20],[lx-.74,.041,lz+1.20]],"#eba66521");
+        p.plane(lx-.64,lx+.64,lz-.60,lz+.60,.043,"#ffd38c26");
+      }
+    }
+    for (let offset=-16;offset<-2;offset+=2.72) {
+      p.plane(x-2.95*scale,x+2.95*scale,depth(offset),depth(offset+.037),.037,"#414953");
     }
   }
 
