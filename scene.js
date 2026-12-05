@@ -71,6 +71,7 @@ window.WeddingScene = class WeddingScene {
     skyPhoto.onload = () => { this.heavenPortrait = this.makeHeavenPortrait(skyPhoto); };
     skyPhoto.src = "assets/heaven-sky.jpg?v=heaven-3";
     this.sausage = this.makeSausage();
+    const guestFaces = [[155,88,47,56],[164,85,44,52]];
     this.guestSprites = [
       `M 113,117 Q 102,96 109,77 L 117,68 C 123,7 201,13 199,66 Q 202,107 177,131 L 174,146 Q 202,150 232,162 C
        258,170 270,207 277,250 Q 289,310 284,350 L 285,388 Q 307,456 277,485 L 262,501 253,495 252,472 249,504 Q
@@ -86,11 +87,10 @@ window.WeddingScene = class WeddingScene {
        125,568 L 121,607 Q 122,672 108,728 L 107,750 Q 118,774 107,795 Q 94,813 65,802 L 57,797 Q 50,787 62,770
        L 72,740 Q 57,679 62,615 Q 53,582 62,545 L 68,483 56,473 53,450 45,463 Q 39,473 31,459 L 20,435 21,410
        33,366 39,318 46,282 52,224 Q 51,179 74,162 L 96,149 Q 102,133 101,118 Q 107,90 106,65 Z`
-    ].map((outline,index) => {
-      const image = new Image();
-      image.src = `assets/guest-${index+1}.png`;
-      return {image, outline:new Path2D(outline)};
-    });
+    ].map((outline,index) => ({
+      image: this.makeGuestSprite(`assets/guest-${index+1}.png`,guestFaces[index]),
+      outline: new Path2D(outline)
+    }));
     this.resize();
     new ResizeObserver(() => this.resize()).observe(canvas);
   }
@@ -984,13 +984,13 @@ window.WeddingScene = class WeddingScene {
     for (const truck of parkedTrucks) truck.mesh.render(this,truck.x,0,z+truck.z,truck.yaw,truck.scale ?? 1);
     WeddingModels.parkedWoman.render(this,-6.98,0,z-1.4,Math.PI-.24);
     const guest=this.guestSprites[0];
-    if (guest.image.naturalWidth) {
+    if (guest.image.width) {
       const [x,top]=this.project(1.62,1.82,z-4.7);
       const [,bottom]=this.project(1.62,0,z-4.7);
-      const width=(bottom-top)*guest.image.naturalWidth/guest.image.naturalHeight;
+      const width=(bottom-top)*guest.image.width/guest.image.height;
       g.save();
       g.translate(x-width/2,top);
-      g.scale(width/guest.image.naturalWidth,(bottom-top)/guest.image.naturalHeight);
+      g.scale(width/guest.image.width,(bottom-top)/guest.image.height);
       g.clip(guest.outline);
       g.drawImage(guest.image,0,0);
       g.restore();
@@ -1902,6 +1902,35 @@ window.WeddingScene = class WeddingScene {
     }
   }
 
+  makeGuestSprite(src,[faceX,faceY,radiusX,radiusY]) {
+    const sprite = document.createElement("canvas");
+    sprite.width = sprite.height = 0;
+    const source = new Image();
+    source.onload = () => {
+      sprite.width = source.naturalWidth;
+      sprite.height = source.naturalHeight;
+
+      const mosaic = document.createElement("canvas");
+      mosaic.width = 5;
+      mosaic.height = 6;
+      const x = faceX-radiusX;
+      const y = faceY-radiusY;
+      const width = radiusX*2;
+      const height = radiusY*2;
+      mosaic.getContext("2d").drawImage(source,x,y,width,height,0,0,mosaic.width,mosaic.height);
+
+      const g = sprite.getContext("2d");
+      g.drawImage(source,0,0);
+      g.beginPath();
+      g.ellipse(faceX,faceY,radiusX,radiusY,0,0,Math.PI*2);
+      g.clip();
+      g.imageSmoothingEnabled = false;
+      g.drawImage(mosaic,x,y,width,height);
+    };
+    source.src = src;
+    return sprite;
+  }
+
   guest(prop, garden, time) {
     const { x, z, person, side, message, time:arrival } = prop;
     const seated = person === 0;
@@ -1915,22 +1944,22 @@ window.WeddingScene = class WeddingScene {
     const {image, outline} = this.guestSprites[person];
     let anchor = null;
     const topY = seated ? 2.74 : 3.15;
-    if (opacity > 0 && image.naturalWidth && this.depth(topY,z)>.7) {
+    if (opacity > 0 && image.width && this.depth(topY,z)>.7) {
       const spriteX = seated ? x-side*.24 : x;
       const [px, top] = this.project(spriteX,topY,z);
       const [, bottom] = this.project(spriteX,seated?.53:0,z);
-      const sourceHeight = seated ? 525 : image.naturalHeight;
+      const sourceHeight = seated ? 525 : image.height;
       const height = bottom-top;
-      const width = height*image.naturalWidth/sourceHeight*Math.min(1,this.fx/this.fy*1.40);
+      const width = height*image.width/sourceHeight*Math.min(1,this.fx/this.fy*1.40);
       if (px+width/2>0 && px-width/2<this.w && top<this.h && bottom>0) {
         const g = this.ctx;
         g.save();
         g.globalAlpha *= opacity;
         if (!seated) this.ellipse(px,bottom,width*.38,height*.07,"#4c3b2966");
         g.translate(px-width/2,top);
-        g.scale(width/image.naturalWidth,height/sourceHeight);
+        g.scale(width/image.width,height/sourceHeight);
         g.clip(outline);
-        g.drawImage(image,0,0,image.naturalWidth,sourceHeight,0,0,image.naturalWidth,sourceHeight);
+        g.drawImage(image,0,0,image.width,sourceHeight,0,0,image.width,sourceHeight);
         g.restore();
         anchor = {x:px, y:top, side, message, opacity, halfWidth:width/2};
       }

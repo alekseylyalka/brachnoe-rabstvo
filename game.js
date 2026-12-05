@@ -1314,6 +1314,7 @@
       chase.fallSpeed = 0;
       chase.truck = truck;
     } else {
+      if (chase.truck) shake = Math.max(shake,.16);
       chase.fallSpeed += 17.25*dt;
       chase.height = Math.max(support?.surface ?? 0,chase.height-chase.fallSpeed*dt);
       if (chase.height===0) chase.fallSpeed = 0;
