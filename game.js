@@ -1314,10 +1314,13 @@
       chase.fallSpeed = 0;
       chase.truck = truck;
     } else {
-      if (chase.truck) shake = Math.max(shake,.16);
+      const aboveRoad = chase.height>0;
       chase.fallSpeed += 17.25*dt;
       chase.height = Math.max(support?.surface ?? 0,chase.height-chase.fallSpeed*dt);
-      if (chase.height===0) chase.fallSpeed = 0;
+      if (chase.height===0) {
+        if (aboveRoad) chase.landedAt = t;
+        chase.fallSpeed = 0;
+      }
       chase.truck = null;
     }
     chase.lean = Math.max(-1,Math.min(1,(nextX-brideX)/(dt*12)));
@@ -2231,6 +2234,7 @@
       runnerLean:lean, brideLean:inHeaven() ? shiftLean(brideShift) : brideChase?.lean ?? 0, jump, landing,
       brideHeight:brideChase?.height ?? 0,
       brideFloor:brideChase?.truck ? truckSurface(brideChase.truck,brideDistance) : 0,
+      brideLandingAge:t-(brideChase?.landedAt ?? -Infinity),
       brideStrike, brideStrikeHigh:impact?.kind==="ribbon",
       brideRetreat:smooth(brideAway), brideGap:distance-brideDistance,
       brideStride:(brideDistance+chaseDistance)/13, brideLine, obstacleBreakDuration,
