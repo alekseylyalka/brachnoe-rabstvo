@@ -105,7 +105,7 @@
   const ui = Object.fromEntries([
     "overlay","headline","description","eyebrow","primary","primary-label","secondary","results",
     "main-menu","menu-play","menu-story","menu-collection","collection","menu-ost","menu-settings",
-    "beta","beta-key","beta-countdown","menu-countdown","release-at",
+    "beta","beta-key","beta-countdown","menu-countdown",
     "story","warning","warning-continue","ost","ost-tracks","ost-sound","settings","settings-guide","settings-sound",
     "difficulty","difficulty-easy","difficulty-hard",
     "runner-pause","runner-guide","runner-controls","pause-resume","pause-restart","pause-menu",
@@ -150,7 +150,7 @@
   let garden = false;
   let runEarningsKopecks = 0;
   let capitalKopecks = 0;
-  const releaseAt = Date.parse(ui["release-at"].dateTime);
+  const releaseAt = 0;
   const earlyAccessUsernames = new Set(["lalalalatytyt","simga79"]);
   let fullMenuOpen = false;
   let releaseTimer;

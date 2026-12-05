@@ -20,7 +20,7 @@
   <script src="campus-dorm.js?v=quiz-difficulty" defer></script>
   <script src="campus-interior.js?v=quiz-difficulty" defer></script>
   <script src="campus-quiz.js?v=quiz-difficulty" defer></script>
-  <script src="game.js?v=hard-aveo" defer></script>
+  <script src="game.js?v=public-release" defer></script>
 </head>
 <body>
   <main class="shell">
@@ -73,7 +73,7 @@
         </header>
         <div class="menu-actions">
           <button id="menu-play" class="primary wedding-primary" type="button" aria-haspopup="dialog">
-            <span>ИГРАТЬ</span><span id="menu-countdown" role="timer"></span>
+            <span>ИГРАТЬ</span><span id="menu-countdown" role="timer" hidden></span>
           </button>
           <button id="menu-story" class="secondary wedding-secondary" type="button" aria-haspopup="dialog">ПРЕДЫСТОРИЯ</button>
           <button id="menu-collection" class="secondary wedding-secondary" type="button" aria-haspopup="dialog" disabled>КОЛЛЕКЦИЯ КАРТИН</button>
@@ -387,7 +387,7 @@
       <h2 id="beta-title" class="wedding-heading">Бета-тест. Доступ по ключу администратора</h2>
       <form method="dialog"><button class="icon-btn dialog-close" aria-label="Закрыть" type="submit" autofocus>×</button></form>
     </header>
-    <p id="beta-date">Общий доступ <time id="release-at" datetime="2026-12-05T20:30:00+03:00">5 декабря в 20:30 МСК</time></p>
+    <p id="beta-date">Общий доступ открыт</p>
     <p id="beta-countdown" role="timer"></p>
     <form id="beta-key" class="admin-key">
       <label>Ключ администратора<input type="password" name="key" inputmode="numeric" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="beta-key-status" required></label>
