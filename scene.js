@@ -2271,6 +2271,28 @@ window.WeddingScene = class WeddingScene {
     g.fillText(high ? "↓" : "↑",px,py);
   }
 
+  brokenBarrier(entity,z,age,duration) {
+    const g=this.ctx;
+    const high=entity.kind==="ribbon";
+    const center=entity.lane*2.65;
+    const colors=["#883c54","#e49fa1","#ffd4aa","#b37482","#552c46"];
+    g.globalAlpha*=Math.min(1,(duration-age)/.19);
+    for (let i=0;i<14;i++) {
+      const across=(i+.5)/14-.5;
+      const x=center+across*(1.85+age*7);
+      const launchHeight=high ? 1.38+this.rnd(i+6)*.8 : .34+this.rnd(i+6)*.37;
+      const lift=(high?1.4:4.2)+this.rnd(i+15)*3;
+      const y=Math.max(.08,launchHeight+age*lift-8*age*age);
+      const depth=z+age*(7+this.rnd(i+31)*5);
+      const angle=i+age*(i%2===0?13:-11);
+      const width=.09+this.rnd(i+44)*.14;
+      const dx=Math.cos(angle)*width;
+      const dy=Math.sin(angle)*width;
+      this.face([[x-dx,y-dy,depth],[x+dx,y+dy,depth+.07],
+        [x+dx-dy*.65,y+dy+dx*.65,depth+.13],[x-dx-dy*.36,y-dy+dx*.36,depth+.04]],colors[i%colors.length]);
+    }
+  }
+
   exit(z, time, garden) {
     const g=this.ctx;
     const opacity=this.nearVisibility(z);
@@ -2567,7 +2589,6 @@ window.WeddingScene = class WeddingScene {
     const runner=type==="runner";
     const kuzy=type==="kuzy";
     const bride=type==="bride";
-    const bridePose=bride && !menu ? state.bridePose : null;
     const modelScale=bride ? WeddingScene.brideScale.map(axis=>axis*renderScale) : (runner?1:1.02)*renderScale;
     const shadowScale=scale*renderScale;
     this.ellipse(px,py,shadowScale*(runner?.37:bride?.68*1.8:.68),shadowScale*.125,"#33281980");
@@ -2587,7 +2608,7 @@ window.WeddingScene = class WeddingScene {
     }
     const yaw=kuzy ? .45+Math.sin(time*6)*.17+.34*state.brideLean : menu?(runner?2.62:3.45):Math.sin(time*6)*.045+
       (runner?.27*state.runnerLean+.34*state.slide+state.mount*(.28+.08*Math.sin(time*3.6)):
-        .20*(bridePose?.lean ?? 0)+.34*(bridePose?.slide ?? 0));
+        .20*state.brideLean);
     const toss=runner && !menu ? state.magnetThrow : null;
     const throwAge=toss ? state.t-toss.time : Infinity;
     const pose={airborne:!state.grounded&&!menu,shield:state.shield,slide:state.slide,mount:state.mount,
@@ -2601,11 +2622,12 @@ window.WeddingScene = class WeddingScene {
       mesh=WeddingModels.runner(state.brideStride,{kuzy:true,lean:state.brideLean});
     } else {
       const stride=(menu?time:state.brideStride)+.16;
-      mesh=bridePose && (bridePose.airborne || bridePose.slide || bridePose.landing) ?
-        WeddingModels.bride(stride,{rush:.76,...bridePose}) :
+      const strike=menu?0:state.brideStrike;
+      mesh=strike>0 ?
+        WeddingModels.bride(stride,{rush:.76,strike,strikeHigh:state.brideStrikeHigh}) :
         this.gaitMesh(stride,13.4,this.brideGait,phase=>WeddingModels.bride(phase,{rush:.76}));
     }
-    const tilt=runner?.10*state.slide+.095*state.mount*Math.sin(time*5):-.085*(bridePose?.lean ?? state.brideLean);
+    const tilt=runner?.10*state.slide+.095*state.mount*Math.sin(time*5):-.085*state.brideLean;
     // Scale around the mesh's foot-level origin, keeping its world position and jump height.
     mesh.render(this,x,y,z,yaw,modelScale,tilt);
     if (toss && !toss.origin && mesh.magnetGrip) {
@@ -3205,14 +3227,14 @@ window.WeddingScene = class WeddingScene {
       } else if (prop.character === "runner") {
         this.character("runner",characterX,y,z,menu?0:state.groundY,state,anim,menu,renderScale);
       } else if (prop.character === "bride") {
-        const height = menu ? 0 : state.bridePose?.y ?? 0;
-        const floor = menu ? 0 : state.bridePose?.floor ?? 0;
+        const height = menu ? 0 : state.brideHeight;
+        const floor = menu ? 0 : state.brideFloor;
         g.save();
         g.globalAlpha*=Math.min(1,(1-state.brideRetreat)*2);
         this.character("bride",brideX,height,z,floor,state,anim,menu,renderScale);
         g.restore();
         if (state.brideLine) {
-          const speechHeight=height+(2.12-1.20*(state.bridePose?.slide ?? 0))*renderScale;
+          const speechHeight=height+2.12*renderScale;
           const [px,y]=this.project(brideX,speechHeight,z);
           if (y<h && px>-28 && px<w+28) {
             const halfWidth=this.fx*.45*renderScale/this.depth(speechHeight,z);
@@ -3225,7 +3247,8 @@ window.WeddingScene = class WeddingScene {
       } else if (prop.kind === "exit") {
         this.exit(z,state.t,garden);
       } else if (prop.kind === "barrier" || prop.kind === "ribbon") {
-        this.barrier(prop,z);
+        if (prop.brokenAt===undefined) this.barrier(prop,z);
+        else this.brokenBarrier(prop,z,state.t-prop.brokenAt,state.obstacleBreakDuration);
       } else {
         this.pickup(prop,z,anim);
       }

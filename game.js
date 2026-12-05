@@ -24,9 +24,8 @@
   const weddingChaseOffset = .55;
   const portraitChaseOffset = .85;
   const brideRetreatDistance = 4;
-  // Include the flared skirt and the extra depth it sweeps while turning.
-  const brideHalfWidth = 1.43;
-  const brideHalfDepth = .69;
+  const brideRecoveryGap = 11;
+  const obstacleBreakDuration = .58;
   const slideDuration = .75;
   const truckHalfWidth = 1.06;
   const sideHitWindow = 3;
@@ -191,16 +190,18 @@
   let lastSideHit = -Infinity;
   let playerY = 0;
   let brideAway = 0;
-  let brideReplay;
+  let brideChase;
   let brideSpeech = {slot:0,at:-Infinity,message:""};
   let chaseGap = chaseDistance;
   let velocityY = 0;
   let groundY = 0;
+  let groundTruck = null;
   let grounded = true;
   let gravity = 17.25;
   let jumpStart = -Infinity;
   let landedAt = -Infinity;
   let poweredJump = false;
+  let bootLaunchTruck = null;
   let slideUntil = -Infinity;
   let flightUntil = -Infinity;
   let flightSource = -Infinity;
@@ -242,6 +243,7 @@
     chaseDistance+weddingChaseOffset+(scene.portrait?portraitChaseOffset:0);
   const isCash = kind => kind === "note" || kind === "roof" || kind === "air";
   const isVehicle = kind => kind === "truck" || kind === "police";
+  const isBreakable = kind => kind === "barrier" || kind === "ribbon";
 
   function scatterBoosts(course, windows, place, distanceAt) {
     const hazards = course.filter(entity => isVehicle(entity.kind) || ["barrier","ribbon"].includes(entity.kind));
@@ -812,13 +814,15 @@
     laneChangeDistance = lastSideHit = -Infinity;
     sideRebound = null;
     playerY = groundY = velocityY = 0;
+    groundTruck = null;
     brideAway = 0;
     grounded = true;
     poweredJump = false;
+    bootLaunchTruck = null;
     gravity = 17.25;
     jumpStart = landedAt = slideUntil = flightUntil = flightSource = bootsUntil = magnetUntil = -Infinity;
-    const pose = runnerPose(false);
-    brideReplay = {samples:[pose],pose,offset:0,flight:false};
+    brideChase = {samples:[{distance,x}],height:0,fallSpeed:0,truck:null,lean:0,
+      suspended:false,recovering:false,impact:null};
     magnetTrails = [];
     magnetThrow = null;
     showUntil = flash = shake = 0;
@@ -984,8 +988,8 @@
   function enterHeaven() {
     routeFrame = null;
     const route = {t,distance,lane,x,brideX,brideTarget,brideDistance,brideYield,runnerShift,brideShift,
-      laneChangeDistance,sideRebound,lastSideHit,playerY,brideAway,brideReplay,chaseGap,velocityY,groundY,
-      grounded,gravity,jumpStart,landedAt,poweredJump,slideUntil,flightUntil,flightSource,bootsUntil,magnetUntil,
+      laneChangeDistance,sideRebound,lastSideHit,playerY,brideAway,brideChase,chaseGap,velocityY,groundY,groundTruck,
+      grounded,gravity,jumpStart,landedAt,poweredJump,bootLaunchTruck,slideUntil,flightUntil,flightSource,bootsUntil,magnetUntil,
       magnetTrails,magnetThrow,firstVisible,simulation};
     returnFade = null;
     mixMusic(1,0);
@@ -1020,8 +1024,8 @@
 
   function restoreRoute() {
     ({t,distance,lane,x,brideX,brideTarget,brideDistance,brideYield,runnerShift,brideShift,
-      laneChangeDistance,sideRebound,lastSideHit,playerY,brideAway,brideReplay,chaseGap,velocityY,groundY,
-      grounded,gravity,jumpStart,landedAt,poweredJump,slideUntil,flightUntil,flightSource,bootsUntil,magnetUntil,
+      laneChangeDistance,sideRebound,lastSideHit,playerY,brideAway,brideChase,chaseGap,velocityY,groundY,groundTruck,
+      grounded,gravity,jumpStart,landedAt,poweredJump,bootLaunchTruck,slideUntil,flightUntil,flightSource,bootsUntil,magnetUntil,
       magnetTrails,magnetThrow,firstVisible,simulation} = portal.route);
     portal.active = false;
     flash = shake = 0;
@@ -1229,55 +1233,114 @@
     const jump = Number.isFinite(jumpStart) && !onBottle ? {
       lift:smooth((t-jumpStart)/.13), tuck:smooth(1-Math.abs(velocityY)/6), descent:smooth(-velocityY/5)
     } : null;
-    return {distance,x,y:onBottle ? 0 : playerY,floor:onBottle ? 0 : groundY,
-      airborne:!grounded && !onBottle,slide:onBottle ? 0 : slidePose(),
+    return {slide:onBottle ? 0 : slidePose(),
       lean:shiftLean(runnerShift),jump,landing:onBottle ? 0 : smooth(1-(t-landedAt)/.19)};
   }
 
-  function updateBride(dt,flying) {
-    const replay = brideReplay;
-    // Exclude the bottle flight and the fall from it, including a manual dismount.
-    replay.flight = flying || (replay.flight && !grounded);
-    const retreat = 1-Math.exp(-dt/(replay.flight ? .20 : .26));
-    brideAway += ((replay.flight ? 1 : 0)-brideAway)*retreat;
-    chaseGap += (brideFollowDistance()-chaseGap)*(1-Math.exp(-9*dt));
-    brideDistance = Math.max(brideDistance,distance-chaseGap-brideRetreatDistance*smooth(brideAway));
-
-    // Replay the route by distance so the same actions clear the same obstacles.
-    const {samples} = replay;
-    samples.push(runnerPose(replay.flight));
-    while (samples.length>2 && samples[1].distance<=brideDistance) samples.shift();
-    const [from,to] = samples;
-    const progress = Math.max(0,Math.min(1,(brideDistance-from.distance)/(to.distance-from.distance)));
-    const blend = (a,b) => a+(b-a)*progress;
-    replay.pose = {...(progress<.5 ? from : to),x:blend(from.x,to.x),y:blend(from.y,to.y),
-      floor:blend(from.floor,to.floor),slide:blend(from.slide,to.slide),lean:blend(from.lean,to.lean)};
-
-    // On narrow screens leave room to see the hero where the route is clear.
-    const {x:trackX} = replay.pose;
-    const offset = scene.portrait ? .62-trackX/laneWidth*(trackX>0 ? 1.58 : .34) : 0;
-    const clear = offset && bridePathClear(trackX,trackX+offset,brideDistance,brideDistance+1);
-    replay.offset += ((clear ? offset : 0)-replay.offset)*(1-Math.exp(-12*dt));
-    brideX = trackX+replay.offset;
+  function brideTruckAt(trackX, position) {
+    for (let i=firstVisible;i<simulation.length;i++) {
+      const entity = simulation[i];
+      if (entity.position-position > rampLength) break;
+      if (entity.kind !== "truck" || entity.used || entity.t<=startTime ||
+          Math.abs(trackX-entity.lane*laneWidth)>truckHalfWidth) continue;
+      const surface = truckSurface(entity,position);
+      if (surface>0) return {entity,surface};
+    }
+    return null;
   }
 
-  function bridePathClear(fromX, toX, fromDistance, toDistance) {
-    const heaven = inHeaven();
-    const halfWidth = heaven ? .83 : brideHalfWidth;
-    const halfDepth = heaven ? .58 : brideHalfDepth;
+  function breakBrideObstacles(position) {
+    for (let i=firstVisible;i<simulation.length;i++) {
+      const entity = simulation[i];
+      const contact = entity.position-.55;
+      if (contact>position) break;
+      if (entity.position+.38<position || !isBreakable(entity.kind) || entity.used ||
+          entity.brokenAt!==undefined || entity.t<=startTime ||
+          Math.abs(entity.lane*laneWidth-brideX)>.98) continue;
+      entity.brokenAt = t;
+      brideChase.impact = entity;
+    }
+  }
+
+  function updateBride(dt, flying, jumpedTruck) {
+    const chase = brideChase;
+    if (flying || jumpedTruck) chase.suspended = true;
+    if (chase.suspended) {
+      // Wait out the entire jump or flight, including time on a deck and the descent.
+      brideAway = jumpedTruck ? 1 : Math.min(1,brideAway+dt/.22);
+      if (brideAway<1 || flying || jumpedTruck || !grounded || groundY>0 || brideTruckAt(x,distance)) return;
+
+      // Rejoin the recorded ground route at the landing, outside the camera.
+      // No airborne route is replayed through the traffic left behind.
+      chase.samples = [{distance,x}];
+      chase.height = chase.fallSpeed = chase.lean = 0;
+      chase.truck = null;
+      chase.impact = null;
+      chase.suspended = false;
+      chase.recovering = true;
+      brideAway = 1;
+      brideDistance = distance;
+      brideX = x;
+      return;
+    }
+
+    chaseGap += (brideFollowDistance()-chaseGap)*(1-Math.exp(-9*dt));
+    const {samples} = chase;
+    samples.push({distance,x});
+    const gap = distance-brideDistance;
+    if (chase.recovering) {
+      if (gap<brideRecoveryGap) return;
+      chase.recovering = false;
+    }
+    const pace = currentMotion().speed(t);
+    const extraPace = 6*smooth((gap-chaseGap)/5);
+    const nextDistance = Math.max(brideDistance,Math.min(distance-chaseGap,brideDistance+(pace+extraPace)*dt));
+
+    // Sample only the lateral route. Height comes from the bride's own footing.
+    while (samples.length>2 && samples[1].distance<=nextDistance) samples.shift();
+    const [from,to] = samples;
+    const progress = Math.max(0,Math.min(1,(nextDistance-from.distance)/(to.distance-from.distance)));
+    const nextX = from.x+(to.x-from.x)*progress;
+    const support = brideTruckAt(nextX,nextDistance);
+    const truck = support?.entity;
+    const onRamp = truck?.ramp && nextDistance<truck.position-.19;
+    if (truck && !onRamp && truck!==chase.truck && chase.height<support.surface-.035) {
+      chase.suspended = true;
+      return;
+    }
+
+    if (support && (onRamp || support.surface>=chase.height-.03 || truck===chase.truck)) {
+      chase.height = support.surface;
+      chase.fallSpeed = 0;
+      chase.truck = truck;
+    } else {
+      chase.fallSpeed += 17.25*dt;
+      chase.height = Math.max(support?.surface ?? 0,chase.height-chase.fallSpeed*dt);
+      if (chase.height===0) chase.fallSpeed = 0;
+      chase.truck = null;
+    }
+    chase.lean = Math.max(-1,Math.min(1,(nextX-brideX)/(dt*12)));
+    brideX = nextX;
+    if (chase.height<.68) breakBrideObstacles(nextDistance);
+    brideDistance = nextDistance;
+    brideAway = Math.min(brideAway,smooth((gap-5.8)/2.8));
+  }
+
+  function kuzyPathClear(fromX, toX, fromDistance, toDistance) {
+    const halfWidth = .83;
+    const halfDepth = .58;
     const left = Math.min(fromX,toX)-halfWidth;
     const right = Math.max(fromX,toX)+halfWidth;
     const near = Math.min(fromDistance,toDistance)-halfDepth;
     const far = Math.max(fromDistance,toDistance)+halfDepth;
-    // The bride may still be beside a truck after it has left the runner's view.
+    // Kuzya may still be beside a vehicle after it has left the runner's view.
     let first = firstVisible;
     while (first > 0 && simulation[first-1].position+truckLength >= near) first--;
     for (let i=first;i<simulation.length;i++) {
       const entity = simulation[i];
       if (entity.position > far+rampLength) break;
       const truck = isVehicle(entity.kind);
-      if (entity.used || (!heaven && entity.t<=startTime) ||
-          (!truck && entity.kind!=="barrier" && entity.kind!=="ribbon")) continue;
+      if (entity.used || (!truck && !isBreakable(entity.kind))) continue;
       const width = truck ? (entity.halfWidth ?? 1.16) : .94;
       const center = entity.lane*laneWidth;
       const front = entity.position-(entity.ramp || .13);
@@ -1295,13 +1358,13 @@
 
     const pace = currentMotion().speed(t);
     const ahead = brideDistance+pace*laneShiftDuration;
-    const blocked = !bridePathClear(brideX,brideX,brideDistance,ahead);
+    const blocked = !kuzyPathClear(brideX,brideX,brideDistance,ahead);
     if (!brideShift) {
       const targets = [brideTarget,brideX,0,-laneWidth,laneWidth];
       const laneFrom = at => targets.find(target =>
         (target!==brideX || !blocked) &&
-        bridePathClear(brideX,target,at,at) &&
-        bridePathClear(target,target,at,ahead));
+        kuzyPathClear(brideX,target,at,at) &&
+        kuzyPathClear(target,target,at,ahead));
       let turnAt = brideDistance;
       let target = laneFrom(turnAt);
       if (target === undefined && blocked) {
@@ -1309,7 +1372,7 @@
         // back only when there is a clear way across and past the obstruction.
         for (const setback of [.85,1.7,3.4,6.8]) {
           const at = brideDistance-setback;
-          if (!bridePathClear(brideX,brideX,brideDistance,at)) break;
+          if (!kuzyPathClear(brideX,brideX,brideDistance,at)) break;
           target = laneFrom(at);
           if (target !== undefined) {
             turnAt = at;
@@ -1327,7 +1390,7 @@
     brideYield += (yieldGap-brideYield)*(1-Math.exp(-9*dt));
     if (brideShift?.turnAt !== undefined && brideDistance>brideShift.turnAt) {
       const next = Math.max(brideShift.turnAt,brideDistance-6*dt);
-      if (bridePathClear(brideX,brideX,brideDistance,next)) {
+      if (kuzyPathClear(brideX,brideX,brideDistance,next)) {
         brideDistance = next;
         brideShift.start = t;
       } else brideShift = null;
@@ -1339,13 +1402,13 @@
     const progress = brideShift ? shiftProgress(brideShift) : 0;
     const nextX = !brideShift ? brideX : progress === 1 ? brideShift.to :
       brideShift.from+(brideShift.to-brideShift.from)*progress;
-    if (bridePathClear(brideX,nextX,brideDistance,nextDistance)) {
+    if (kuzyPathClear(brideX,nextX,brideDistance,nextDistance)) {
       brideX = nextX;
       brideDistance = nextDistance;
-    } else if (bridePathClear(brideX,nextX,brideDistance,brideDistance)) {
+    } else if (kuzyPathClear(brideX,nextX,brideDistance,brideDistance)) {
       brideX = nextX;
     } else {
-      if (bridePathClear(brideX,brideX,brideDistance,nextDistance)) brideDistance = nextDistance;
+      if (kuzyPathClear(brideX,brideX,brideDistance,nextDistance)) brideDistance = nextDistance;
       brideShift = null;
     }
     if (brideShift && brideX === brideShift.to) brideShift = null;
@@ -1379,8 +1442,13 @@
       velocityY -= gravity*dt;
     }
 
-    if (flying) return;
+    if (flying) {
+      groundTruck = null;
+      return false;
+    }
     let floor = 0;
+    let truck = null;
+    let jumpedTruck = false;
     for (let i=firstVisible;i<simulation.length;i++) {
       const entity = simulation[i];
       if (entity.position-distance > Math.max(rampLength,WeddingModels.policeDimensions.bus.ramp)+1) break;
@@ -1400,7 +1468,11 @@
       }
       const reachedRamp = entity.ramp && (approach>.19 || playerY>roofHeight-.5);
       const bootLanding = poweredJump && t-jumpStart < 1.03 && playerY > 1.10;
-      if (surface && (reachedRamp || playerY>=surface-.23 || bootLanding)) floor = Math.max(floor,surface);
+      if (surface && approach<=.19 && poweredJump && bootLaunchTruck!==entity && playerY>.64) jumpedTruck = true;
+      if (surface>floor && (reachedRamp || playerY>=surface-.23 || bootLanding)) {
+        floor = surface;
+        truck = entity;
+      }
     }
 
     if (grounded && floor < groundY-.1) {
@@ -1410,6 +1482,7 @@
       poweredJump = false;
     }
     groundY = floor;
+    groundTruck = truck;
     if (playerY<=floor || grounded) {
       if (!grounded && Number.isFinite(jumpStart)) landedAt = t;
       playerY = floor;
@@ -1418,6 +1491,7 @@
       jumpStart = -Infinity;
       poweredJump = false;
     }
+    return jumpedTruck;
   }
 
   function updateStep(nextTime) {
@@ -1436,9 +1510,9 @@
     flash = Math.max(0,flash-dt);
     shake = Math.max(0,shake-dt);
     const flying = t < flightUntil;
-    updateHeight(dt,flying,previousDistance,previousX);
+    const jumpedTruck = updateHeight(dt,flying,previousDistance,previousX);
     if (heaven) updateKuzy(dt,flying);
-    else updateBride(dt,flying);
+    else updateBride(dt,flying,jumpedTruck);
     if (!heaven && !flying && brideAway<.10 && distance-brideDistance<4.9) {
       const slot = Math.floor((t-startTime)/brideSpeechInterval);
       if (slot>brideSpeech.slot) {
@@ -1464,7 +1538,7 @@
       const entity = simulation[index];
       const z = playerZ + entity.position-distance;
       if (z>playerZ+(heaven?WeddingModels.policeDimensions.bus.ramp:(attracting?2.6:1.15))) break;
-      if (entity.used || entity.shielded) continue;
+      if (entity.used || entity.shielded || entity.brokenAt!==undefined) continue;
       const dx = Math.abs(entity.lane*laneWidth-x);
       if (entity.kind === "exit") {
         if (t < hallEnd) continue;
@@ -1487,7 +1561,7 @@
         leaveHeaven(true);
         return;
       }
-      if (truck || entity.kind==="barrier" || entity.kind==="ribbon") {
+      if (truck || isBreakable(entity.kind)) {
         if (z>playerZ+.15 || z<playerZ-(truck?(entity.length ?? truckLength):.34) || dx>(truck?(entity.halfWidth ?? truckHalfWidth):1.13) || flying) continue;
         if (truck && playerY >= (entity.height ?? roofHeight)-.035) continue;
         if (entity.kind === "barrier" && playerY > .64) continue;
@@ -1557,6 +1631,7 @@
     if (direction === "up" && grounded) {
       slideUntil = -Infinity;
       poweredJump = t < bootsUntil;
+      bootLaunchTruck = groundTruck;
       gravity = poweredJump ? 12.88 : 17.25;
       velocityY = Math.sqrt(2*gravity*(poweredJump?2.84:1.42));
       grounded = false;
@@ -1578,6 +1653,7 @@
       const depth = entity.length || 0;
       const near=entity.kind==="exit"?-4.2:-6.6;
       if (z+depth<near || (entity.used && entity.kind!=="exit") ||
+          (entity.brokenAt!==undefined && t-entity.brokenAt>=obstacleBreakDuration) ||
           (entity.kind==="air" && (t>=flightUntil || entity.flight!==flightSource))) continue;
       visible.push({...entity,z});
     }
@@ -2141,7 +2217,9 @@
     if (magnetThrow && t-magnetThrow.time>=1.24) magnetThrow = null;
     const flight = t < flightUntil;
     const mount = flight ? smooth((10-(flightUntil-t))/.34) : 0;
-    const brideRetreat = smooth(brideAway);
+    const impact = brideChase?.impact;
+    const impactAge = impact ? t-impact.brokenAt : Infinity;
+    const brideStrike = (.68+.32*smooth(impactAge/.05))*smooth(1-impactAge/.28);
     const {slide,jump,landing,lean} = runnerPose(flight);
     const lineAge = t-brideSpeech.at;
     const brideLine = !portal && lineAge>=0 && lineAge<brideSpeechDuration ? {
@@ -2149,8 +2227,12 @@
     } : null;
     const speeches = scene.draw({
       mode, garden, heaven:inHeaven(), t, distance, x, brideX, playerY, groundY, grounded, shield, flash, shake,
-      runnerLean:lean, brideLean:shiftLean(brideShift), bridePose:brideReplay?.pose, jump, landing,
-      brideRetreat, brideGap:distance-brideDistance, brideStride:(brideDistance+chaseDistance)/13, brideLine,
+      runnerLean:lean, brideLean:inHeaven() ? shiftLean(brideShift) : brideChase?.lean ?? 0, jump, landing,
+      brideHeight:brideChase?.height ?? 0,
+      brideFloor:brideChase?.truck ? truckSurface(brideChase.truck,brideDistance) : 0,
+      brideStrike, brideStrikeHigh:impact?.kind==="ribbon",
+      brideRetreat:smooth(brideAway), brideGap:distance-brideDistance,
+      brideStride:(brideDistance+chaseDistance)/13, brideLine, obstacleBreakDuration,
       flying:flight, boots:t<bootsUntil, slide, mount, gardenFlightGaps, guests, paintings, airships, magnetTrails,
       magnetHeld:t<magnetUntil, magnetThrow,
       gardenProgress:Math.max(0,Math.min(1,(t-hallEnd)/(highwayStart-hallEnd))),

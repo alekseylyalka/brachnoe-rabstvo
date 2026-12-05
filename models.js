@@ -379,16 +379,14 @@ window.WeddingModels = (() => {
     return walkPoses[step] ??= runner(step*(2*Math.PI/15)/frames,{walk:true});
   }
 
-  function bride(time,{rush=0,kiss=0,airborne=false,jump=null,slide=0,landing=0}={}) {
+  function bride(time,{rush=0,kiss=0,strike=0,strikeHigh=false}={}) {
     const m=new Mesh();
-    const posed=rush>0 || kiss>0 || airborne || slide>0 || landing>0;
+    const posed=rush>0 || kiss>0 || strike>0;
     const dress=posed ? new Mesh() : m;
     const upper=posed ? new Mesh() : m;
     const cycle=time*13.4, pace=Math.sin(cycle);
-    const run=airborne ? 0 : rush*(1-slide);
+    const run=rush;
     const bob=posed ? Math.abs(pace)*.074*run : Math.abs(pace)*.050;
-    const tuck=jump?.tuck ?? 0;
-    const lift=jump ? .32*jump.lift+.28*tuck-.16*jump.descent : 0;
     const hairSway=.035*Math.sin(cycle-.9)*rush;
     const hair="38262d", skin="dbab91";
     const skirt=["f1ddc2","fff3e0","dbbea0","f5dfc8","fff8e8","e7c8ac"];
@@ -405,11 +403,14 @@ window.WeddingModels = (() => {
       const step=side*pace;
       const swing=step*(posed ? -.29*run : .20);
       const armLift=Math.max(0,-step)*run;
-      const elbow=blend(blend([side*(.45-.055*run+.22*lift),1.12+bob+.10*run+.056*armLift+.40*lift,swing+.18*lift],
-        [side*.40,1.27,.19],kiss),[side*.44,1.14,-.27],slide);
-      const hand=blend(blend([side*(.457-.075*run+.44*lift),1.00+bob+.23*run+.094*armLift+.75*lift,.176+swing*1.39+.29*lift],
-        [side*.34,1.33+side*.05,.46],kiss),[side*.48,1.02,-.40],slide);
+      let elbow=blend([side*(.45-.055*run),1.12+bob+.10*run+.056*armLift,swing],[side*.40,1.27,.19],kiss);
+      let hand=blend([side*(.457-.075*run),1.00+bob+.23*run+.094*armLift,.176+swing*1.39],
+        [side*.34,1.33+side*.05,.46],kiss);
       if (!posed) hand[2]=.176+swing;
+      if (strike>0) {
+        elbow=blend(elbow,[side*.44,strikeHigh?1.42:1.22,.37],strike);
+        hand=blend(hand,[side*.35,strikeHigh?1.65:1.16,.71],strike);
+      }
       upper.tube([side*.267,1.355+bob,.01],elbow,.104,.072,skin);
       upper.tube(elbow,hand,.072,.049,skin);
       upper.egg(...hand,.066,.063,.054,skin,6);
@@ -417,32 +418,31 @@ window.WeddingModels = (() => {
       upper.egg(side*.075,1.656+bob,.211,.026,.019*(1-.84*kiss),.016,"4a3638",6);
       upper.egg(side*.207,1.55+bob,-.018,.026,.029,.026,"ffdab1",5);
       if (posed) {
-        const height=airborne ? .12+(side>0 ? .19 : .07)*tuck : Math.max(0,side*Math.cos(cycle))*.18*run;
-        const reach=airborne ? .13+side*.22 : .36*step*run;
-        const foot=blend([side*.16,.09+height,reach],[side*.175,.10,side>0?.68:.84],slide);
-        const knee=blend([side*.16,.47+height*.49,reach*.48],[side*.17,.25,.40],slide);
+        const height=Math.max(0,side*Math.cos(cycle))*.18*run;
+        const reach=.36*step*run;
+        const foot=[side*.16,.09+height,reach];
+        const knee=[side*.16,.47+height*.49,reach*.48];
         m.tube(knee,foot,.079,.058,skin,8);
         m.egg(foot[0],foot[1]-.029,foot[2]+.10,.086,.053,.149,"e6c5a4",8);
       }
     }
     upper.egg(0,1.546+bob,.200+.012*kiss,.048-.018*kiss,.018+.005*kiss,.024,"a06669",6);
     if (posed) {
-      const lean=.18*rush+.32*kiss;
+      const lean=.18*rush+.32*kiss+(strikeHigh?.16:.34)*strike;
       const c=Math.cos(lean), s=Math.sin(lean);
       m.add(dress,([x,y,z])=>{
         const hem=Math.max(0,1-y/1.09)**2;
         const edge=Math.sin(cycle-.56+Math.atan2(x,z)*1.7);
-        return [x+hem*edge*.095*run,y*(1-.66*slide)+hem*(run*(.085+Math.max(0,z)*.26+.072*edge)+.18*tuck),
-          z+hem*run*(-.13+.045*edge)+y*.22*slide];
+        return [x+hem*edge*.095*run,y+hem*run*(.085+Math.max(0,z)*.26+.072*edge),
+          z+hem*run*(-.13+.045*edge)];
       });
       m.add(upper,([x,y,z])=>{
         const neck=Math.max(0,Math.min(1,(y-1.38)/.16));
-        const standing = [
+        return [
           x+.045*pace*rush*Math.max(0,y-1)-.10*kiss*Math.max(0,y-1.39),
-          1.02+(y-1.02)*c-z*s+(.052*neck-.023)*kiss-.18*landing,
+          1.02+(y-1.02)*c-z*s+(.052*neck-.023)*kiss,
           (y-1.02)*s+z*c+.13*neck*kiss
         ];
-        return blend(standing,[x,.37+(y-.96)*.54-z*.32,z*.72+(y-.96)*.44],slide);
       });
     }
     return m;
