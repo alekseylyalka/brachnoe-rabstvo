@@ -96,7 +96,7 @@
     "КУПИ БУРГЕР!!!"
   ];
   const escapeVehicles = [
-    {id:"aveo",name:"ШЕВРОЛЕ АВЕО",price:0,nitro:1,topSpeed:135,boostSpeed:230,easyOnly:true},
+    {id:"aveo",name:"ШЕВРОЛЕ АВЕО",price:0,nitro:1,topSpeed:135,boostSpeed:230},
     {id:"rust",name:"КРЕСТЬЯНСКИЙ",price:1_000_000,nitro:4,topSpeed:150,boostSpeed:260},
     {id:"sanya",name:"ТЯГАЧ ДЯДЬ САНИ",price:5000000,nitro:6,topSpeed:165,boostSpeed:305},
     {id:"silver",name:"тягач свадебный лимузин",price:10000000,nitro:8,topSpeed:180,boostSpeed:350},
@@ -550,7 +550,7 @@
     if (kopecks) changeCapital(kopecks);
   }
 
-  const vehicleAvailable = vehicle => !vehicle.easyOnly || (routeMotion === easyMotion && !previewOnly);
+  const vehicleAvailable = vehicle => !previewOnly || vehicle.id !== "aveo";
   const vehicleArtwork = vehicle => `assets/garage/${vehicle.id}.jpg?v=wedding-limo`;
   const vehiclePrice = price => price === 0 ? "БЕСЦЕННО" : money(price);
   const vehicleNitro = vehicle => vehicle.nitro ? `Нитро · ${vehicle.nitro} с` : "Без нитро";
@@ -576,13 +576,21 @@
     speed.textContent = vehicleSpeed(vehicle);
     frame.append(image);
     button.append(frame,name,value,nitro,speed);
+    let warning;
+    if (vehicle.id === "aveo") {
+      warning = document.createElement("small");
+      warning.className = "truck-warning";
+      warning.textContent = "ЭТА ТАРАНТАЙКА ДАЛЕКО НЕ УЕДЕТ";
+      warning.hidden = true;
+      button.append(warning);
+    }
     button.addEventListener("click",() => {
       if (mode !== "garage" || !vehicleAvailable(vehicle)) return;
       inspectedVehicle = vehicle;
       renderGarage();
     });
     ui["garage-options"].append(button);
-    return {vehicle,button,value};
+    return {vehicle,button,value,warning};
   });
 
   function renderGarage() {
@@ -609,8 +617,9 @@
       selected ? "Можно продолжить." : owned && !free ? "Этот тягач уже куплен." :
       shortfall ? `Не хватает ${formatCapital(shortfall)}` : "";
     setText(ui["garage-status"],status);
-    for (const {vehicle:option,button,value} of vehicleButtons) {
+    for (const {vehicle:option,button,value,warning} of vehicleButtons) {
       button.hidden = !vehicleAvailable(option);
+      if (warning) warning.hidden = routeMotion !== hardMotion;
       button.setAttribute("aria-pressed",String(option===vehicle));
       const paid = option.price>0 && acquiredVehicles.has(option.id);
       const label = paid ? (selectedVehicle === option.id ? "Выбран" : "Куплен") : vehiclePrice(option.price);
