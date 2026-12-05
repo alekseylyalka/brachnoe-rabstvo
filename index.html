@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#2b1218">
   <meta name="description" content="Браузерный раннер. Пробегите из свадебного зала в сад под свадебный трек.">
   <title>БРАЧНОЕ РАБСТВО</title>
-  <link rel="stylesheet" href="style.css?v=truck-touch-controls">
+  <link rel="stylesheet" href="style.css?v=collection-viewer">
   <script id="telegram-web-app" src="https://telegram.org/js/telegram-web-app.js?65" async></script>
   <script src="playtime.js?v=1" defer></script>
   <script src="models.js?v=beer-suit" defer></script>
-  <script src="gallery.js?v=no-black-paintings" defer></script>
+  <script src="gallery.js?v=collection-viewer" defer></script>
   <script src="progress.js?v=collection" defer></script>
   <script src="scene.js?v=chasing-bride-gait" defer></script>
   <script src="highway-depth.js?v=campus-decor" defer></script>
@@ -363,6 +363,23 @@
     <div id="collection-grid" class="collection-scroll" role="region" tabindex="0">
       <div class="collection-grid"></div>
     </div>
+  </dialog>
+  <dialog id="collection-viewer" aria-label="Просмотр картины">
+    <header class="collection-viewer-header">
+      <form method="dialog">
+        <button class="collection-viewer-control collection-viewer-close" type="submit" autofocus>
+          <span aria-hidden="true">×</span> Закрыть
+        </button>
+      </form>
+    </header>
+    <div class="collection-viewer-photo">
+      <img alt="" draggable="false">
+    </div>
+    <nav class="collection-viewer-nav" aria-label="Листание картин">
+      <button class="collection-viewer-control" type="button" data-step="-1" aria-label="Предыдущая картина">‹</button>
+      <span class="collection-viewer-count" role="status"></span>
+      <button class="collection-viewer-control" type="button" data-step="1" aria-label="Следующая картина">›</button>
+    </nav>
   </dialog>
   <dialog id="beta" class="wedding-dialog wedding-panel" aria-labelledby="beta-title" aria-describedby="beta-date">
     <header class="dialog-heading">
