@@ -10,6 +10,7 @@ window.WeddingDrive = class WeddingDrive {
   static trafficSpeed = 60/3.6;
   static chaseStartLane = 2;
   static chaseReveal = 2.64;
+  static chaseOpeningEnd = 5.7;
   static chaseTurnTime = .88;
   static bannerCount = 6;
   static startLane = 1;
@@ -122,7 +123,8 @@ window.WeddingDrive = class WeddingDrive {
       x:WeddingHighway.laneX(WeddingDrive.startLane), lateral:0, heading:0, tilt:0, sideContact:false,
       // The red truck is already on the road when the camera reveals it.
       chase:{x:WeddingHighway.laneX(WeddingDrive.chaseStartLane),lane:WeddingDrive.chaseStartLane,
-        meters:0,previous:0,z:0,lean:0,speed:cruise,extraSpeed:extraChaseKmh/3.6,visible:false,turn:null},
+        meters:0,previous:0,z:0,lean:0,speed:cruise,extraSpeed:extraChaseKmh/3.6,
+        openingLead:0,shouted:false,visible:false,turn:null},
       traffic:[], nextCar:47, carsSpawned:0,
       banners:WeddingGallery.spawnAt(WeddingDrive.bannerCount,index=>({
         side:index%2 ? 1 : -1,meters:finishMeters*(index+.5)/WeddingDrive.bannerCount
@@ -135,7 +137,7 @@ window.WeddingDrive = class WeddingDrive {
     this.ui.nitroPanel.hidden = vehicle.nitro===0;
     this.ui.nitro.setAttribute("aria-label","Удерживай, чтобы включить нитро");
     this.ui.car.textContent = vehicle.name;
-    this.ui.speech.hidden = this.ui.impact.hidden = this.ui.panel.hidden = true;
+    this.ui.speech.hidden = this.ui.nitroPrompt.hidden = this.ui.impact.hidden = this.ui.panel.hidden = true;
     this.phase = "driving";
     this.root.hidden = false;
     this.onEnter();
@@ -313,13 +315,19 @@ window.WeddingDrive = class WeddingDrive {
     const {state} = this;
     const {elapsed,chase} = state;
     const body = WeddingDrive.hulls.chase;
-    // Keep the opening in sync until nitro is available to the player.
+    // Match the player's automatic acceleration for the opening exchange.
+    const cruise = WeddingDrive.cruiseSpeed;
+    if (this.mobileControls.matches && elapsed<=WeddingDrive.nitroUnlock) {
+      chase.openingLead += Math.max(0,state.roadSpeed-cruise)*step;
+    } else if (elapsed>=WeddingDrive.chaseOpeningEnd) {
+      chase.openingLead = Math.max(0,chase.openingLead-2*step);
+    }
     const pursuitTime = Math.max(0,elapsed-WeddingDrive.nitroUnlock);
     chase.previous = chase.meters;
-    chase.meters = elapsed*WeddingDrive.cruiseSpeed+pursuitTime*chase.extraSpeed;
-    chase.speed = WeddingDrive.cruiseSpeed+(pursuitTime>0 ? chase.extraSpeed : 0);
+    chase.meters = elapsed*cruise+pursuitTime*chase.extraSpeed+chase.openingLead;
+    chase.speed = (chase.meters-chase.previous)/step;
     chase.visible = elapsed>=WeddingDrive.chaseReveal;
-    if (elapsed<5.7) return;
+    if (elapsed<WeddingDrive.chaseOpeningEnd) return;
 
     const obstacles = this.trafficBlockers();
     obstacles.push({car:{meters:state.distance,speed:state.roadSpeed},x:state.x,
@@ -538,7 +546,7 @@ window.WeddingDrive = class WeddingDrive {
     const frontInterest = Math.max(state.distance,chaseInterest)+265;
     state.traffic = state.traffic.filter(car=>car.meters>rearInterest && car.meters<frontInterest);
     state.chase.z = state.chase.meters-state.distance;
-    const opening = Math.min(1,Math.max(0,(state.elapsed-2.78)/.23),Math.max(0,(5.7-state.elapsed)/.55));
+    const opening = Math.min(1,Math.max(0,(state.elapsed-2.78)/.23),Math.max(0,(WeddingDrive.chaseOpeningEnd-state.elapsed)/.55));
     state.chase.lean = Math.min(opening,Math.max(0,(state.chase.z+3)/3));
   }
 
@@ -635,7 +643,7 @@ window.WeddingDrive = class WeddingDrive {
     const laneChange = sameLane && gap>=0;
     const detour = laneChange ? state.x+(state.x>0 ? -1 : 1)*(body.width+Math.max(hull.right,-hull.left)+.28) : chase.x;
     this.capture = {start:null,heading:state.heading,speed:state.roadSpeed,x:chase.x,detour,gap:-gap,oldTime:0};
-    this.ui.impact.hidden = this.ui.speech.hidden = true;
+    this.ui.impact.hidden = this.ui.speech.hidden = this.ui.nitroPrompt.hidden = true;
   }
 
   async restartAfterCapture() {
@@ -759,8 +767,14 @@ window.WeddingDrive = class WeddingDrive {
       return;
     }
     const point = this.scene.draw(state);
-    ui.speech.hidden = this.phase!=="driving" || !point || state.elapsed<3 || state.elapsed>5.65 || state.chase?.lean<.55;
-    if (!ui.speech.hidden) ui.speech.style.left = `${Math.max(62,Math.min(this.scene.painter.w-62,point[0]))}px`;
-    if (!ui.speech.hidden) ui.speech.style.top = `${Math.max(this.scene.painter.h*.24,point[1]-11)}px`;
+    const live = this.phase==="driving" && state.finishTime===null;
+    ui.speech.hidden = !live || !point || state.elapsed<3 || state.chase.lean<.55;
+    if (!ui.speech.hidden) {
+      state.chase.shouted = true;
+      ui.speech.style.left = `${Math.max(62,Math.min(this.scene.painter.w-62,point[0]))}px`;
+      ui.speech.style.top = `${Math.max(this.scene.painter.h*.24,point[1]-11)}px`;
+    }
+    ui.nitroPrompt.hidden = !live || !state.chase.shouted || !state.nitro ||
+      state.reserve<state.nitro || state.elapsed>WeddingDrive.chaseOpeningEnd+1.6;
   }
 };
