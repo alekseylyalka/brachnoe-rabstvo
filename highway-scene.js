@@ -240,6 +240,79 @@ window.WeddingHighway = class WeddingHighway {
     }
   }
 
+  roadsideLandscape(state) {
+    const p = this.painter;
+    const {distance,finishMeters} = state;
+    const near = p.cameraDepth-3;
+    const reach = 171;
+    const palettes = [
+      ["#465466","#5d6c77","#364657"],
+      ["#4d4d60","#656273","#3e3d50"],
+      ["#3d515d","#596d75","#31444f"],
+      ["#495057","#62656b","#3a444c"]
+    ];
+    for (const side of [-1,1]) {
+      const lastBlockEnd = side>0 ? Math.min(reach,finishMeters-distance-105) : reach;
+      for (const row of [1,0]) {
+        const spacing = row ? 34 : 24;
+        const offset = (row ? 12 : 4)+(side>0 ? 9 : 0);
+        const first = Math.floor((distance+near-offset)/spacing);
+        const last = Math.floor((distance+lastBlockEnd-offset)/spacing);
+        for (let block=last;block>=first;block--) {
+          const seed = block*5+side*819+row*137;
+          const z = block*spacing+offset-distance;
+          const length = spacing*(.67+p.rnd(seed+5)*.24);
+          if (z+length>lastBlockEnd || z+length<near) continue;
+          const inner = (row ? 32.5 : 17.4)+p.rnd(seed+9)*3.1;
+          const width = (row ? 11 : 8)+p.rnd(seed+17)*4;
+          const height = (row ? 9.5 : 5.2)+p.rnd(seed+23)*(row ? 8.0 : 6.3);
+          const [screenX] = p.project(side*inner,0,z+length);
+          if (side<0 ? screenX<0 : screenX>p.w) continue;
+          this.roadsideBuilding(side,inner,z,width,length,height,seed,row,palettes[Math.floor(p.rnd(seed+39)*palettes.length)]);
+        }
+      }
+    }
+  }
+
+  roadsideBuilding(side,inner,z,width,length,height,seed,row,colors) {
+    const p = this.painter;
+    const center = side*(inner+width*.5);
+    const left = center-width*.5, right = center+width*.5;
+    const roof = height+.26;
+    p.box(center,z,width,length,0,height,colors);
+    p.box(center,z-.12,width+.22,length+.24,height-.13,roof,[colors[1],colors[1],colors[0]]);
+    if (row && p.rnd(seed+59)<.62) {
+      p.box(center,z+length*.31,width*.59,length*.37,roof,roof+1.85,colors);
+    }
+
+    const depth = p.depth(height*.5,z+length*.5);
+    if (depth>139) return;
+    const wall = side*(inner-.016);
+    const showFront = z>p.cameraDepth-6;
+    const windowRow = row ? 2.95 : 2.55;
+    const floorCount = Math.min(row ? 4 : 3,Math.floor((height-1.6)/windowRow));
+    for (let floor=0;floor<=floorCount;floor++) {
+      const bottom = 1.15+floor*windowRow;
+      const top = bottom+.83;
+      if (top>height-.72) break;
+      const firstPane = z+length*.13;
+      const lastPane = z+length*.89;
+      p.face([[wall,bottom,firstPane],[wall,top,firstPane],[wall,top,lastPane],[wall,bottom,lastPane]],"#253044");
+      if (showFront) p.front(left+width*.13,right-width*.13,bottom,top,z-.016,"#293246");
+      for (let column=0;column<(depth<85 ? 4 : 2);column++) {
+        if (p.rnd(seed+floor*53+column*31) < .36) continue;
+        const glow = (floor+column+seed)%3===0 ? "#e4ad70" : "#af965f";
+        const start = z+length*(.17+column*.19);
+        const end = start+length*.091;
+        p.face([[wall,bottom+.14,start],[wall,top-.12,start],[wall,top-.12,end],[wall,bottom+.14,end]],glow);
+      }
+      if (showFront && p.rnd(seed+floor*13+62)>.28) {
+        const start = left+width*(floor%2 ? .52 : .25);
+        p.front(start,start+width*.22,bottom+.12,top-.12,z-.018,"#bda274");
+      }
+    }
+  }
+
   streetlights(state) {
     const p = this.painter, g = p.ctx;
     const near = Math.min(-13,p.cameraDepth-8);
@@ -271,6 +344,71 @@ window.WeddingHighway = class WeddingHighway {
       g.drawImage(p.lampGlow,x-radius,y-radius,radius*2,radius*2);
       g.globalAlpha = 1;
       p.ellipse(x,y,Math.max(1,radius*.15),Math.max(.5,radius*.047),"#ffe1a3");
+    }
+  }
+
+  roadsideLandmarks(state) {
+    const p = this.painter;
+    const spacing = 104;
+    for (const side of [-1,1]) {
+      const offset = side<0 ? 54 : 73;
+      const first = Math.max(0,Math.floor((state.distance+p.cameraDepth-18-offset)/spacing));
+      const last = Math.floor((state.distance+145-offset)/spacing);
+      for (let block=last;block>=first;block--) {
+        const meters = block*spacing+offset;
+        if (side>0 && meters+13>state.finishMeters-118) continue;
+        const z = meters-state.distance;
+        const [inner,base] = p.project(side*15.3,.14,z+12);
+        if (inner<-12 || inner>p.w+12 || base>p.h+36) continue;
+        if ((block+(side>0 ? 1 : 0))%2===1) this.cityShelter(side,z);
+        else this.cityCornerShop(side,z);
+      }
+    }
+  }
+
+  cityShelter(side,z) {
+    const p = this.painter;
+    const x = side*17.65, inner = x-side*1.6, outer = x+side*1.33;
+    const metal = ["#48606c","#677b83","#334b58"];
+    p.box(x,z-.8,4.1,10.3,0,.15,["#53616a","#3a4850","#30404c"]);
+    p.face([[outer,.27,z],[outer,3.55,z],[outer,3.55,z+8.8],[outer,.27,z+8.8]],"#293e4d");
+    p.face([[outer-side*.02,.86,z+.11],[outer-side*.02,3.15,z+.11],
+      [outer-side*.02,3.15,z+8.69],[outer-side*.02,.86,z+8.69]],"#405e68");
+    for (const at of [0,4.4,8.8]) p.box(outer,z+at,.14,.16,.18,3.57,metal);
+    p.box(x+side*.74,z+1.1,.68,5.25,.56,.73,["#71594d","#9b795a","#4e4442"]);
+    p.box(inner,z+6.6,.18,.80,.30,3.09,metal);
+    p.face([[inner-side*.10,.97,z+6.65],[inner-side*.10,2.77,z+6.65],
+      [inner-side*.10,2.77,z+7.35],[inner-side*.10,.97,z+7.35]],"#9bc7ba");
+    for (const at of [0,8.8]) p.box(inner,z+at,.14,.16,.15,3.57,metal);
+    p.box(x,z-.25,3.75,9.44,3.48,3.86,["#466475","#58727c","#2a4455"]);
+    const lightX = inner-side*.30;
+    p.face([[lightX,3.39,z+.38],[lightX,3.57,z+.38],
+      [lightX,3.57,z+8.58],[lightX,3.39,z+8.58]],"#efc998");
+    if (p.depth(3.43,z+4.4)>8) this.glow(lightX,3.43,z+4.4,1.8,"#ffce8456");
+  }
+
+  cityCornerShop(side,z) {
+    const p = this.painter;
+    const x = side*21.05, wall = x-side*3.1;
+    const glass = wall-side*.025, awning = wall-side*1.50;
+    p.box(x,z-.9,7.4,11.8,0,.18,["#56636b","#414e58","#364652"]);
+    p.box(x,z,6.2,10.0,.18,4.35,["#626777","#6b7382","#4e5e6d"]);
+    p.box(x,z-.25,6.7,10.5,4.13,4.67,["#405163","#6b7480","#3a4d5e"]);
+    for (const at of [1.05,3.76,6.47]) {
+      const next = z+at;
+      p.face([[glass,.74,next],[glass,3.10,next],[glass,3.10,next+2.35],[glass,.74,next+2.35]],"#252f3c");
+      p.face([[glass-side*.016,.96,next+.16],[glass-side*.016,2.88,next+.16],
+        [glass-side*.016,2.88,next+2.19],[glass-side*.016,.96,next+2.19]],"#bc8f68");
+      p.box(glass,next+1.13,.13,.09,.94,2.92,["#4d515b","#59606a","#45505a"]);
+    }
+    p.face([[wall,3.79,z+.70],[awning,3.30,z+.70],
+      [awning,3.30,z+9.2],[wall,3.79,z+9.2]],"#456c75");
+    p.face([[awning,3.29,z+.70],[awning,3.10,z+.70],
+      [awning,3.10,z+9.2],[awning,3.29,z+9.2]],"#304d5e");
+    for (const at of [2.4,7.5]) {
+      const lamp = wall-side*.37;
+      p.box(lamp,z+at,.23,.33,3.03,3.19,["#eed7a1","#f4db9e","#dfbd8d"]);
+      if (p.depth(3.12,z+at)>8) this.glow(lamp,3.12,z+at,1.45,"#ffbd775a");
     }
   }
 
@@ -457,12 +595,48 @@ window.WeddingHighway = class WeddingHighway {
     g.globalAlpha = 1;
   }
 
+  citySidewalks(state) {
+    const p = this.painter, g = p.ctx;
+    const near = p.cameraDepth-8;
+    const finish = state.finishMeters-state.distance;
+    for (const side of [-1,1]) {
+      const far = side>0 ? Math.min(196,finish-118) : 196;
+      if (far<=near) continue;
+      const curb = side*11.7, back = side*16.2;
+      p.plane(curb,back,near,far,.018,"#31424c");
+      p.plane(curb,curb+side*.18,near,far,.12,"#5d6b73");
+      p.face([[curb,0,near],[curb,0,far],[curb,.12,far],[curb,.12,near]],"#42535e");
+      for (let tile=Math.ceil((state.distance+near)/8)*8;tile<state.distance+Math.min(far,102);tile+=8) {
+        const z = tile-state.distance;
+        p.plane(curb+side*.21,back,z,z+.09,.025,"#253642");
+      }
+      const spacing = 42, offset = side>0 ? 11 : 29;
+      const first = Math.ceil((state.distance+near-offset)/spacing)*spacing+offset;
+      for (let at=first;at<state.distance+far;at+=spacing) {
+        const z = at-state.distance, x = side*12.5;
+        const depth = p.depth(4.5,z);
+        if (depth<3) continue;
+        const [px,py] = p.project(x,4.52,z);
+        const glow = Math.min(36,Math.max(3,p.fx*1.6/depth));
+        if (px<-glow || px>p.w+glow || py<-glow || py>p.h+glow) continue;
+        const stroke = Math.max(.65,p.fx*.10/depth);
+        p.edge([x,0,z],[x,4.76,z],"#52606a",stroke);
+        p.edge([x-.20,4.72,z],[x+.20,4.72,z],"#7d7e79",stroke*1.4);
+        g.drawImage(p.lampGlow,px-glow,py-glow,glow*2,glow*2);
+        p.ellipse(px,py,Math.max(.7,glow*.105),Math.max(.6,glow*.12),"#ffdea4");
+      }
+    }
+  }
+
   paintGround(state) {
     const p = this.painter, g = p.ctx;
     g.setTransform(p.dpr,0,0,p.dpr,0,0);
     g.globalAlpha = 1;
     g.drawImage(this.background(),0,0,p.w,p.h);
     this.road(state);
+    this.citySidewalks(state);
+    this.roadsideLandscape(state);
+    this.roadsideLandmarks(state);
     const campusZ = state.finishMeters+WeddingCampus.setback-state.distance;
     if (campusZ>=330 || p.depth(0,campusZ)<=4) return null;
     this.campus.grounds(p,campusZ);
