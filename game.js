@@ -191,6 +191,7 @@
   let lastSideHit = -Infinity;
   let playerY = 0;
   let brideAway = 0;
+  let brideReplay;
   let brideSpeech = {slot:0,at:-Infinity,message:""};
   let chaseGap = chaseDistance;
   let velocityY = 0;
@@ -816,6 +817,8 @@
     poweredJump = false;
     gravity = 17.25;
     jumpStart = landedAt = slideUntil = flightUntil = flightSource = bootsUntil = magnetUntil = -Infinity;
+    const pose = runnerPose(false);
+    brideReplay = {samples:[pose],pose,offset:0,flight:false};
     magnetTrails = [];
     magnetThrow = null;
     showUntil = flash = shake = 0;
@@ -981,7 +984,7 @@
   function enterHeaven() {
     routeFrame = null;
     const route = {t,distance,lane,x,brideX,brideTarget,brideDistance,brideYield,runnerShift,brideShift,
-      laneChangeDistance,sideRebound,lastSideHit,playerY,brideAway,chaseGap,velocityY,groundY,
+      laneChangeDistance,sideRebound,lastSideHit,playerY,brideAway,brideReplay,chaseGap,velocityY,groundY,
       grounded,gravity,jumpStart,landedAt,poweredJump,slideUntil,flightUntil,flightSource,bootsUntil,magnetUntil,
       magnetTrails,magnetThrow,firstVisible,simulation};
     returnFade = null;
@@ -1017,7 +1020,7 @@
 
   function restoreRoute() {
     ({t,distance,lane,x,brideX,brideTarget,brideDistance,brideYield,runnerShift,brideShift,
-      laneChangeDistance,sideRebound,lastSideHit,playerY,brideAway,chaseGap,velocityY,groundY,
+      laneChangeDistance,sideRebound,lastSideHit,playerY,brideAway,brideReplay,chaseGap,velocityY,groundY,
       grounded,gravity,jumpStart,landedAt,poweredJump,slideUntil,flightUntil,flightSource,bootsUntil,magnetUntil,
       magnetTrails,magnetThrow,firstVisible,simulation} = portal.route);
     portal.active = false;
@@ -1210,7 +1213,7 @@
     if (runnerShift) {
       const progress = shiftProgress(runnerShift);
       x = progress === 1 ? runnerShift.to : runnerShift.from+(runnerShift.to-runnerShift.from)*progress;
-      if (runnerShift.follow && progress >= .8) {
+      if (inHeaven() && runnerShift.follow && progress >= .8) {
         brideTarget = runnerShift.to;
         runnerShift.follow = false;
       }
@@ -1220,6 +1223,42 @@
 
   function slidePose() {
     return smooth((slideDuration-(slideUntil-t))/.12)*smooth((slideUntil-t)/.18);
+  }
+
+  function runnerPose(onBottle) {
+    const jump = Number.isFinite(jumpStart) && !onBottle ? {
+      lift:smooth((t-jumpStart)/.13), tuck:smooth(1-Math.abs(velocityY)/6), descent:smooth(-velocityY/5)
+    } : null;
+    return {distance,x,y:onBottle ? 0 : playerY,floor:onBottle ? 0 : groundY,
+      airborne:!grounded && !onBottle,slide:onBottle ? 0 : slidePose(),
+      lean:shiftLean(runnerShift),jump,landing:onBottle ? 0 : smooth(1-(t-landedAt)/.19)};
+  }
+
+  function updateBride(dt,flying) {
+    const replay = brideReplay;
+    // Exclude the bottle flight and the fall from it, including a manual dismount.
+    replay.flight = flying || (replay.flight && !grounded);
+    const retreat = 1-Math.exp(-dt/(replay.flight ? .20 : .26));
+    brideAway += ((replay.flight ? 1 : 0)-brideAway)*retreat;
+    chaseGap += (brideFollowDistance()-chaseGap)*(1-Math.exp(-9*dt));
+    brideDistance = Math.max(brideDistance,distance-chaseGap-brideRetreatDistance*smooth(brideAway));
+
+    // Replay the route by distance so the same actions clear the same obstacles.
+    const {samples} = replay;
+    samples.push(runnerPose(replay.flight));
+    while (samples.length>2 && samples[1].distance<=brideDistance) samples.shift();
+    const [from,to] = samples;
+    const progress = Math.max(0,Math.min(1,(brideDistance-from.distance)/(to.distance-from.distance)));
+    const blend = (a,b) => a+(b-a)*progress;
+    replay.pose = {...(progress<.5 ? from : to),x:blend(from.x,to.x),y:blend(from.y,to.y),
+      floor:blend(from.floor,to.floor),slide:blend(from.slide,to.slide),lean:blend(from.lean,to.lean)};
+
+    // On narrow screens leave room to see the hero where the route is clear.
+    const {x:trackX} = replay.pose;
+    const offset = scene.portrait ? .62-trackX/laneWidth*(trackX>0 ? 1.58 : .34) : 0;
+    const clear = offset && bridePathClear(trackX,trackX+offset,brideDistance,brideDistance+1);
+    replay.offset += ((clear ? offset : 0)-replay.offset)*(1-Math.exp(-12*dt));
+    brideX = trackX+replay.offset;
   }
 
   function bridePathClear(fromX, toX, fromDistance, toDistance) {
@@ -1248,7 +1287,7 @@
     return true;
   }
 
-  function updateBride(dt, flying) {
+  function updateKuzy(dt, flying) {
     const gapTarget = brideFollowDistance()+Math.min(2.12,groundY*.90);
     chaseGap += (gapTarget-chaseGap)*(1-Math.exp(-9*dt));
     if (flying) brideAway = Math.min(1,brideAway+dt/.78);
@@ -1258,12 +1297,7 @@
     const ahead = brideDistance+pace*laneShiftDuration;
     const blocked = !bridePathClear(brideX,brideX,brideDistance,ahead);
     if (!brideShift) {
-      // Leave the runner visible when there is room. This offset is part of the
-      // pursuit, so it has to clear traffic just like any other lane change.
-      const offset = !inHeaven() && scene.portrait ?
-        (brideTarget===0 ? .62 : -.96*Math.sign(brideTarget)) : 0;
-      const preferred = brideTarget+offset;
-      const targets = [preferred,brideTarget,brideX,0,-laneWidth,laneWidth];
+      const targets = [brideTarget,brideX,0,-laneWidth,laneWidth];
       const laneFrom = at => targets.find(target =>
         (target!==brideX || !blocked) &&
         bridePathClear(brideX,target,at,at) &&
@@ -1403,7 +1437,8 @@
     shake = Math.max(0,shake-dt);
     const flying = t < flightUntil;
     updateHeight(dt,flying,previousDistance,previousX);
-    updateBride(dt,flying);
+    if (heaven) updateKuzy(dt,flying);
+    else updateBride(dt,flying);
     if (!heaven && !flying && brideAway<.10 && distance-brideDistance<4.9) {
       const slot = Math.floor((t-startTime)/brideSpeechInterval);
       if (slot>brideSpeech.slot) {
@@ -2104,21 +2139,17 @@
     }
     if (magnetTrails.length) magnetTrails = magnetTrails.filter(pull=>t-pull.time<.24);
     if (magnetThrow && t-magnetThrow.time>=1.24) magnetThrow = null;
-    const slide = slidePose();
     const flight = t < flightUntil;
     const mount = flight ? smooth((10-(flightUntil-t))/.34) : 0;
     const brideRetreat = smooth(brideAway);
-    const jump = Number.isFinite(jumpStart) && !flight ? {
-      lift:smooth((t-jumpStart)/.13), tuck:smooth(1-Math.abs(velocityY)/6), descent:smooth(-velocityY/5)
-    } : null;
-    const landing = smooth(1-(t-landedAt)/.19);
+    const {slide,jump,landing,lean} = runnerPose(flight);
     const lineAge = t-brideSpeech.at;
     const brideLine = !portal && lineAge>=0 && lineAge<brideSpeechDuration ? {
       message:brideSpeech.message, opacity:Math.min(1,(lineAge+.02)/.14,(brideSpeechDuration-lineAge)/.3)
     } : null;
     const speeches = scene.draw({
       mode, garden, heaven:inHeaven(), t, distance, x, brideX, playerY, groundY, grounded, shield, flash, shake,
-      runnerLean:shiftLean(runnerShift), brideLean:shiftLean(brideShift), jump, landing,
+      runnerLean:lean, brideLean:shiftLean(brideShift), bridePose:brideReplay?.pose, jump, landing,
       brideRetreat, brideGap:distance-brideDistance, brideStride:(brideDistance+chaseDistance)/13, brideLine,
       flying:flight, boots:t<bootsUntil, slide, mount, gardenFlightGaps, guests, paintings, airships, magnetTrails,
       magnetHeld:t<magnetUntil, magnetThrow,

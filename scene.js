@@ -2567,6 +2567,7 @@ window.WeddingScene = class WeddingScene {
     const runner=type==="runner";
     const kuzy=type==="kuzy";
     const bride=type==="bride";
+    const bridePose=bride && !menu ? state.bridePose : null;
     const modelScale=bride ? WeddingScene.brideScale.map(axis=>axis*renderScale) : (runner?1:1.02)*renderScale;
     const shadowScale=scale*renderScale;
     this.ellipse(px,py,shadowScale*(runner?.37:bride?.68*1.8:.68),shadowScale*.125,"#33281980");
@@ -2585,7 +2586,8 @@ window.WeddingScene = class WeddingScene {
       }
     }
     const yaw=kuzy ? .45+Math.sin(time*6)*.17+.34*state.brideLean : menu?(runner?2.62:3.45):Math.sin(time*6)*.045+
-      (runner?.27*state.runnerLean+.34*state.slide+state.mount*(.28+.08*Math.sin(time*3.6)):.20*state.brideLean);
+      (runner?.27*state.runnerLean+.34*state.slide+state.mount*(.28+.08*Math.sin(time*3.6)):
+        .20*(bridePose?.lean ?? 0)+.34*(bridePose?.slide ?? 0));
     const toss=runner && !menu ? state.magnetThrow : null;
     const throwAge=toss ? state.t-toss.time : Infinity;
     const pose={airborne:!state.grounded&&!menu,shield:state.shield,slide:state.slide,mount:state.mount,
@@ -2598,10 +2600,12 @@ window.WeddingScene = class WeddingScene {
     } else if (kuzy) {
       mesh=WeddingModels.runner(state.brideStride,{kuzy:true,lean:state.brideLean});
     } else {
-      mesh=this.gaitMesh((menu?time:state.brideStride)+.16,13.4,this.brideGait,
-        stride=>WeddingModels.bride(stride,{rush:.76}));
+      const stride=(menu?time:state.brideStride)+.16;
+      mesh=bridePose && (bridePose.airborne || bridePose.slide || bridePose.landing) ?
+        WeddingModels.bride(stride,{rush:.76,...bridePose}) :
+        this.gaitMesh(stride,13.4,this.brideGait,phase=>WeddingModels.bride(phase,{rush:.76}));
     }
-    const tilt=runner?.10*state.slide+.095*state.mount*Math.sin(time*5):-.085*state.brideLean;
+    const tilt=runner?.10*state.slide+.095*state.mount*Math.sin(time*5):-.085*(bridePose?.lean ?? state.brideLean);
     // Scale around the mesh's foot-level origin, keeping its world position and jump height.
     mesh.render(this,x,y,z,yaw,modelScale,tilt);
     if (toss && !toss.origin && mesh.magnetGrip) {
@@ -3201,12 +3205,14 @@ window.WeddingScene = class WeddingScene {
       } else if (prop.character === "runner") {
         this.character("runner",characterX,y,z,menu?0:state.groundY,state,anim,menu,renderScale);
       } else if (prop.character === "bride") {
+        const height = menu ? 0 : state.bridePose?.y ?? 0;
+        const floor = menu ? 0 : state.bridePose?.floor ?? 0;
         g.save();
-        if (closeCamera) g.globalAlpha*=Math.min(1,(1-state.brideRetreat)*2);
-        this.character("bride",brideX,0,z,0,state,anim,menu,renderScale);
+        g.globalAlpha*=Math.min(1,(1-state.brideRetreat)*2);
+        this.character("bride",brideX,height,z,floor,state,anim,menu,renderScale);
         g.restore();
         if (state.brideLine) {
-          const speechHeight=2.12*renderScale;
+          const speechHeight=height+(2.12-1.20*(state.bridePose?.slide ?? 0))*renderScale;
           const [px,y]=this.project(brideX,speechHeight,z);
           if (y<h && px>-28 && px<w+28) {
             const halfWidth=this.fx*.45*renderScale/this.depth(speechHeight,z);
