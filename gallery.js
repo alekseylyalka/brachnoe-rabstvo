@@ -34,7 +34,7 @@ window.WeddingGallery = (() => {
   const mapPaintings = mapGroups.flatMap(group => group.paintings);
   const paintings = new Set(groups.flatMap(group => group.paintings));
   const developers = groups.find(group => group.key==="developers").paintings;
-  const source = id => `assets/collection/${id}.webp`;
+  const source = id => `assets/collection/${id}.webp?v=photos-restored`;
   const describe = id => {
     const group = groups.find(item => item.paintings.includes(id));
     return `Картина №${group.paintings.indexOf(id)+1} · ${group.label}`;
@@ -129,10 +129,11 @@ window.WeddingGallery = (() => {
         item.className = "collection-card";
         if (progress.opened.has(id)) {
           const image = new Image();
-          image.loading = "lazy";
           image.alt = describe(id);
+          item.hidden = true;
           image.src = source(id);
           item.append(image);
+          image.decode().then(() => { item.hidden = false; },() => item.remove());
         } else {
           item.classList.add("locked");
           item.setAttribute("role","img");
