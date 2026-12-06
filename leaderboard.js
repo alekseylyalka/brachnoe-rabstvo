@@ -12,6 +12,7 @@ window.WeddingLeaderboard = class WeddingLeaderboard {
     this.dialog = byId("leaderboard");
     this.table = byId("leaderboard-table");
     this.status = byId("leaderboard-status");
+    this.botLink = byId("leaderboard-in-bot");
     this.prompt = byId("player-nickname");
     this.form = byId("player-nickname-form");
     this.input = byId("player-nickname-input");
@@ -26,6 +27,12 @@ window.WeddingLeaderboard = class WeddingLeaderboard {
       this.showStatus(this.status,"Загружаем рейтинг…");
       this.dialog.showModal();
       this.refresh();
+    });
+    this.botLink.addEventListener("click",event => {
+      const telegram = window.Telegram?.WebApp;
+      if (!this.storageKey || typeof telegram?.openTelegramLink !== "function") return;
+      telegram.openTelegramLink(this.botLink.href);
+      event.preventDefault();
     });
     this.prompt.addEventListener("cancel",event => event.preventDefault());
     this.form.addEventListener("submit",event => {
@@ -105,7 +112,7 @@ window.WeddingLeaderboard = class WeddingLeaderboard {
         method:"POST",
         credentials:"omit",
         body:JSON.stringify({initData:this.initData,...fields}),
-        keepalive:true,
+        keepalive:path === "/game-profile",
         signal:controller.signal
       });
       if (!response.ok) throw Object.assign(new Error("Leaderboard request failed"),{status:response.status});
@@ -165,10 +172,12 @@ window.WeddingLeaderboard = class WeddingLeaderboard {
     if (this.loading) return;
     if (!this.storageKey) {
       this.showStatus(this.status,"Рейтинг доступен при запуске игры через бота в Telegram.");
+      this.botLink.hidden = false;
       return;
     }
     if (!this.canSync) {
       this.showStatus(this.status,"Рейтинг доступен после подтверждения аккаунта Telegram.");
+      this.botLink.hidden = false;
       return;
     }
     this.loading = true;
@@ -182,9 +191,11 @@ window.WeddingLeaderboard = class WeddingLeaderboard {
       });
       this.table.tBodies[0].replaceChildren(...entries);
       this.table.hidden = !entries.length;
+      this.botLink.hidden = true;
       this.showStatus(this.status,entries.length ? "" : "В рейтинге пока никого нет.");
     } catch (error) {
       this.showStatus(this.status,error.status === 403 ? "Открой игру заново через бота в Telegram." : "Не удалось загрузить рейтинг.");
+      this.botLink.hidden = false;
     } finally {
       this.loading = false;
     }
