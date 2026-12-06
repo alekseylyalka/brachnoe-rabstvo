@@ -102,11 +102,12 @@ window.WeddingProgress = class WeddingProgress {
     const prefix = WeddingProgress.cloudPrefix;
     const keys = (await this.call("getKeys")).filter(key=>key.startsWith(prefix));
     const values = keys.length ? await this.call("getItems",keys) : {};
-    const remote = {best:0,paintings:new Set()};
+    const remote = {best:0,paintings:new Set(),dormScore:0};
     for (const value of Object.values(values)) {
       let snapshot;
       try { snapshot = JSON.parse(value); } catch { continue; }
       if (Number.isSafeInteger(snapshot?.best)) remote.best = Math.max(remote.best,snapshot.best);
+      if (Number.isSafeInteger(snapshot?.dormScore)) remote.dormScore = Math.max(remote.dormScore,snapshot.dormScore);
       if (!Array.isArray(snapshot?.paintings)) continue;
       for (const id of snapshot.paintings) {
         if (WeddingGallery.paintings.has(id)) remote.paintings.add(id);
@@ -115,10 +116,12 @@ window.WeddingProgress = class WeddingProgress {
     const changedFromCloud = this.merge({best:remote.best,paintings:[...remote.paintings]});
     const changedFromStorage = this.merge(this.localSnapshot());
     if (changedFromCloud || changedFromStorage) this.save();
-    if (this.best<=remote.best && this.opened.size===remote.paintings.size) return;
+    if (this.leaderboard?.hasAccount) this.leaderboard.record(remote.dormScore);
+    const dormScore = this.leaderboard?.hasAccount ? this.leaderboard.score : 0;
+    if (this.best<=remote.best && this.opened.size===remote.paintings.size && dormScore<=remote.dormScore) return;
 
     // Different installations use separate keys, so simultaneous writes are merged on the next read.
-    const snapshot = JSON.stringify({best:this.best,paintings:[...this.opened]});
+    const snapshot = JSON.stringify({best:this.best,paintings:[...this.opened],dormScore});
     if (await this.call("setItem",prefix+this.device,snapshot)!==true) throw new Error("CloudStorage rejected progress");
   }
 

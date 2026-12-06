@@ -819,7 +819,7 @@ kbd { font-family: inherit; min-width: 24px; height: 24px; padding: 0 5px; displ
   border: 1px solid #b87f61a6; border-radius: 7px;
   background: #28151c; color: var(--wedding-text); font: inherit; font-size: 1rem;
 }
-#player-nickname-status, #leaderboard-status { margin: 12px 0 0 }
+#player-nickname-status, #leaderboard-status, #leaderboard-sync-status { margin: 12px 0 0 }
 #leaderboard-in-bot { display: grid; place-items: center; min-height: 44px; text-decoration: none }
 .leaderboard-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain }
 #leaderboard-table { width: 100%; table-layout: fixed; border-collapse: collapse }

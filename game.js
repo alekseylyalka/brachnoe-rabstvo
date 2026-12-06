@@ -174,7 +174,8 @@
     }
   });
   const collection = WeddingGallery.display(ui.collection,progress);
-  const leaderboard = new WeddingLeaderboard({readLocal,writeLocal});
+  const leaderboard = new WeddingLeaderboard({readLocal,writeLocal,onScore:() => progress.synchronize()});
+  progress.leaderboard = leaderboard;
   let runReward = null;
   const paintingExposure = new Map();
   let previousPaintingFrame = -Infinity;

@@ -4,14 +4,17 @@ window.WeddingLeaderboard = class WeddingLeaderboard {
   static endpoint = "https://brachnoe-rabstvo-bot.peppycanopy4.chatgpt.site";
   static number = new Intl.NumberFormat("ru-RU");
 
-  constructor({readLocal,writeLocal}) {
+  constructor({readLocal,writeLocal,onScore}) {
     this.readLocal = readLocal;
     this.writeLocal = writeLocal;
+    this.onScore = onScore;
     const byId = id => document.getElementById(id);
     this.menu = byId("main-menu");
     this.dialog = byId("leaderboard");
     this.table = byId("leaderboard-table");
     this.status = byId("leaderboard-status");
+    this.syncStatus = byId("leaderboard-sync-status");
+    this.retry = byId("leaderboard-retry");
     this.botLink = byId("leaderboard-in-bot");
     this.prompt = byId("player-nickname");
     this.form = byId("player-nickname-form");
@@ -23,11 +26,12 @@ window.WeddingLeaderboard = class WeddingLeaderboard {
     this.syncedScore = 0;
 
     byId("menu-leaderboard").addEventListener("click",() => {
-      this.table.hidden = true;
-      this.showStatus(this.status,"Загружаем рейтинг…");
+      this.renderRanking(this.ranking ?? []);
+      this.showStatus(this.status,this.ranking ? "Обновляем рейтинг…" : "Загружаем рейтинг…");
       this.dialog.showModal();
-      this.refresh();
+      this.updateRanking();
     });
+    this.retry.addEventListener("click",() => this.updateRanking());
     this.botLink.addEventListener("click",event => {
       const telegram = window.Telegram?.WebApp;
       if (!this.storageKey || typeof telegram?.openTelegramLink !== "function") return;
@@ -57,8 +61,11 @@ window.WeddingLeaderboard = class WeddingLeaderboard {
     let player;
     try { player = JSON.parse(params.get("user")); } catch { /* The server also validates the signed data. */ }
     const hasPlayer = Number.isSafeInteger(player?.id) && player.id > 0;
+    this.hasAccount = hasPlayer;
     this.storageKey = hasPlayer ? `leaderboard-${player.id}` : "leaderboard-device";
     this.canSync = hasPlayer && params.has("signature");
+    const ranking = hasPlayer ? this.readLocal(this.storageKey+"-table",null) : null;
+    if (this.validRanking(ranking)) this.ranking = ranking;
     const saved = this.readLocal(this.storageKey,null);
     this.mergeLocalScore(saved);
     this.registered = saved?.registered === true;
@@ -75,8 +82,7 @@ window.WeddingLeaderboard = class WeddingLeaderboard {
 
     const resume = () => {
       if (document.hidden) return;
-      this.mergeLocalScore(this.readLocal(this.storageKey,null));
-      if ((!this.registered && this.nickname) || this.score > this.syncedScore) this.syncProfile();
+      this.syncPending();
       if (this.dialog.open) this.refresh();
     };
     window.addEventListener("online",resume);
@@ -104,9 +110,9 @@ window.WeddingLeaderboard = class WeddingLeaderboard {
     if (this.prompt.open) this.prompt.close();
   }
 
-  async request(path,fields) {
+  async request(path,fields,timeoutMs = 8000) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(),8000);
+    const timeout = setTimeout(() => controller.abort(),timeoutMs);
     try {
       const response = await fetch(WeddingLeaderboard.endpoint+path,{
         method:"POST",
@@ -136,10 +142,34 @@ window.WeddingLeaderboard = class WeddingLeaderboard {
     this.score = score;
     this.saveLocal();
     this.syncProfile();
+    this.onScore();
+  }
+
+  syncPending() {
+    if (!this.storageKey) return;
+    this.mergeLocalScore(this.readLocal(this.storageKey,null));
+    if ((!this.registered && this.nickname) || this.score > this.syncedScore) this.syncProfile();
+  }
+
+  updateRanking() {
+    this.profileDenied = false;
+    this.syncPending();
+    this.refresh();
+  }
+
+  showPendingScore() {
+    let message = "";
+    if (this.score > this.syncedScore) {
+      const score = WeddingLeaderboard.number.format(this.score);
+      message = `Твой результат ${score} сохранён и ждёт синхронизации.`;
+    } else if (this.nickname && !this.registered) {
+      message = "Ник сохранён и ждёт синхронизации.";
+    }
+    this.showStatus(this.syncStatus,message);
   }
 
   async syncProfile() {
-    if (!this.canSync || this.syncing) return;
+    if (!this.canSync || this.profileDenied || this.syncing) return;
     const nickname = this.registered ? undefined : this.nickname;
     this.syncing = true;
     let updated = false;
@@ -150,15 +180,19 @@ window.WeddingLeaderboard = class WeddingLeaderboard {
         return;
       }
       if (!Number.isSafeInteger(profile?.score) || profile.score < 0) throw new Error("Invalid game profile");
+      const rankingChanged = !this.registered || profile.score > this.syncedScore;
       this.registered = true;
       this.syncedScore = profile.score;
       this.score = Math.max(this.score,profile.score);
       this.saveLocal();
       this.finishEntry();
-      if (this.dialog.open) this.refresh();
+      if (this.dialog.open && rankingChanged) {
+        if (this.loading) this.refreshAfterProfile = true;
+        else this.refresh();
+      }
       updated = true;
     } catch (error) {
-      if (error.status === 403) this.canSync = false;
+      if (error.status === 403) this.profileDenied = true;
       this.showNickname();
     } finally {
       clearTimeout(this.entryTimeout);
@@ -168,8 +202,36 @@ window.WeddingLeaderboard = class WeddingLeaderboard {
     }
   }
 
+  validRanking(rows) {
+    return Array.isArray(rows) && rows.length <= 10 && rows.every(row =>
+      typeof row?.nickname === "string" && Number.isSafeInteger(row?.score) && row.score >= 0);
+  }
+
+  renderRanking(rows) {
+    const entries = rows.map(({nickname,score}) => {
+      const row = document.createElement("tr");
+      row.insertCell().textContent = nickname;
+      row.insertCell().textContent = WeddingLeaderboard.number.format(score);
+      return row;
+    });
+    this.table.tBodies[0].replaceChildren(...entries);
+    this.table.hidden = entries.length === 0;
+  }
+
+  async loadRanking() {
+    try {
+      return await this.request("/leaderboard",undefined,5000);
+    } catch (error) {
+      if (!this.dialog.open || (error.status >= 400 && error.status < 500 && error.status !== 429)) throw error;
+      await new Promise(resolve => setTimeout(resolve,400));
+      if (!this.dialog.open) throw error;
+      return this.request("/leaderboard",undefined,7000);
+    }
+  }
+
   async refresh() {
     if (this.loading) return;
+    this.showPendingScore();
     if (!this.storageKey) {
       this.showStatus(this.status,"Рейтинг доступен при запуске игры через бота в Telegram.");
       this.botLink.hidden = false;
@@ -181,23 +243,30 @@ window.WeddingLeaderboard = class WeddingLeaderboard {
       return;
     }
     this.loading = true;
+    this.retry.disabled = true;
     try {
-      const rows = await this.request("/leaderboard");
-      const entries = rows.map(({nickname,score}) => {
-        const row = document.createElement("tr");
-        row.insertCell().textContent = nickname;
-        row.insertCell().textContent = WeddingLeaderboard.number.format(score);
-        return row;
-      });
-      this.table.tBodies[0].replaceChildren(...entries);
-      this.table.hidden = !entries.length;
+      const rows = await this.loadRanking();
+      if (!this.validRanking(rows)) throw new Error("Invalid leaderboard");
+      this.ranking = rows;
+      this.writeLocal(this.storageKey+"-table",rows);
+      this.renderRanking(rows);
       this.botLink.hidden = true;
-      this.showStatus(this.status,entries.length ? "" : "В рейтинге пока никого нет.");
+      this.retry.hidden = true;
+      this.showStatus(this.status,rows.length ? "" : "В рейтинге пока никого нет.");
     } catch (error) {
-      this.showStatus(this.status,error.status === 403 ? "Открой игру заново через бота в Telegram." : "Не удалось загрузить рейтинг.");
+      const cached = this.ranking?.length;
+      const failure = error.status === 403 ? "Открой игру заново через бота в Telegram." : "Не удалось загрузить рейтинг.";
+      this.showStatus(this.status,cached ? "Показан последний загруженный рейтинг." : failure);
+      this.retry.hidden = error.status === 403;
       this.botLink.hidden = false;
     } finally {
       this.loading = false;
+      this.retry.disabled = false;
+      this.showPendingScore();
+      if (this.refreshAfterProfile) {
+        this.refreshAfterProfile = false;
+        if (this.dialog.open) this.refresh();
+      }
     }
   }
 };
