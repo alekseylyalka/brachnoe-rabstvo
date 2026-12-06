@@ -679,6 +679,7 @@ kbd { font-family: inherit; min-width: 24px; height: 24px; padding: 0 5px; displ
 /* Title screen, story and pause */
 .shell:has(.main-menu:not([hidden])) .masthead { display: flex; justify-content: end }
 .shell:has(.main-menu:not([hidden])) .masthead > :is(.identity,.route) { display: none }
+.stage:has(.main-menu:not([hidden])) { touch-action: pan-y }
 .stage:has(.main-menu:not([hidden])) .runner-view > canvas { visibility: hidden }
 .shell:has(.main-menu:not([hidden])) #sound,
 .dialog-close {
@@ -808,6 +809,25 @@ kbd { font-family: inherit; min-width: 24px; height: 24px; padding: 0 5px; displ
 .dialog-actions { display: flex; align-items: center; gap: 7px }
 .dialog-actions .icon-btn { width: 44px; height: 44px }
 .dialog-close { width: 44px; height: 44px; font-size: 28px }
+#player-nickname, #leaderboard { max-height: calc(100dvh - 26px) }
+#player-nickname { width: min(390px, 100%) }
+#leaderboard { width: min(465px, 100%) }
+#leaderboard[open] { display: flex; flex-direction: column; gap: 12px }
+#player-nickname-form { display: grid; gap: 10px; margin-top: 16px }
+#player-nickname-input {
+  width: 100%; min-width: 0; min-height: 46px; padding: 8px 11px;
+  border: 1px solid #b87f61a6; border-radius: 7px;
+  background: #28151c; color: var(--wedding-text); font: inherit; font-size: 1rem;
+}
+#player-nickname-status, #leaderboard-status { margin: 12px 0 0 }
+#player-profile-retry { width: 100%; margin-top: 12px }
+.leaderboard-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain }
+#leaderboard-table { width: 100%; table-layout: fixed; border-collapse: collapse }
+#leaderboard-table :is(th,td) { padding: 8px 4px; border-bottom: 1px solid #b87f6155; text-align: left }
+#leaderboard-table th { color: var(--wedding-title) }
+#leaderboard-table :is(th,td):last-child { width: 46%; text-align: right; font-variant-numeric: tabular-nums }
+#leaderboard-table td { overflow-wrap: anywhere }
+#leaderboard-table td:first-child { unicode-bidi: plaintext }
 .story-scroll { min-height: 0; overflow-y: auto; padding: 0 8px 4px 2px; overscroll-behavior: contain }
 .story-scroll:focus-visible { outline: 2px solid #ffe9bf; outline-offset: -2px; border-radius: 4px }
 .story-scroll p { margin: 0 0 1em; font-size: 1rem; line-height: 1.6 }

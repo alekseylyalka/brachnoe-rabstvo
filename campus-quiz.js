@@ -18,7 +18,7 @@ window.WeddingCampusQuiz = class WeddingCampusQuiz {
   static finalQuestion = ["РЕАЛЬНО ЛИ ДИМАС ЖЕНИТСЯ НА ТОЛСТУХЕ?","ДА","НЕТ"];
   static scoreFormat = new Intl.NumberFormat("ru-RU");
 
-  constructor({root,ending,painter,capital,debit,formatMoney,playDebit,playDormTrombone,fadeMusic,reward,restart,mainMenu}) {
+  constructor({root,ending,painter,capital,debit,formatMoney,playDebit,playDormTrombone,fadeMusic,recordScore,reward,restart,mainMenu}) {
     this.root = root;
     this.ending = ending;
     this.painter = painter;
@@ -28,6 +28,7 @@ window.WeddingCampusQuiz = class WeddingCampusQuiz {
     this.playDebit = playDebit;
     this.playDormTrombone = playDormTrombone;
     this.fadeMusic = fadeMusic;
+    this.recordScore = recordScore;
     this.reward = reward;
     this.restart = restart;
     this.mainMenu = mainMenu;
@@ -346,7 +347,9 @@ window.WeddingCampusQuiz = class WeddingCampusQuiz {
     this.root.focus({preventScroll:true});
     if (spend) {
       this.dorm.capital = this.capital();
+      this.dorm.score = Math.floor(this.dorm.capital/(WeddingCampusDorm.rate*100));
       if (this.dorm.capital) this.debit(this.dorm.capital);
+      this.recordScore(this.dorm.score);
     }
   }
 
@@ -377,7 +380,7 @@ window.WeddingCampusQuiz = class WeddingCampusQuiz {
     this.setPhase("dorm-complete");
     ui.dormResult.hidden = false;
     if (spend) {
-      ui.score.textContent = WeddingCampusQuiz.scoreFormat.format(Math.floor(this.dorm.capital/(WeddingCampusDorm.rate*100)));
+      ui.score.textContent = WeddingCampusQuiz.scoreFormat.format(this.dorm.score);
       ui.exchange.textContent = `${this.formatMoney(this.dorm.capital)} по ${this.formatMoney(WeddingCampusDorm.rate*100)}`;
       const completed = this.dorm;
       this.reward().then(id => {

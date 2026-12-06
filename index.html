@@ -6,12 +6,13 @@
   <meta name="theme-color" content="#2b1218">
   <meta name="description" content="Браузерный раннер. Пробегите из свадебного зала в сад под свадебный трек.">
   <title>БРАЧНОЕ РАБСТВО</title>
-  <link rel="stylesheet" href="style.css?v=hard-aveo">
-  <script id="telegram-web-app" src="https://telegram.org/js/telegram-web-app.js?65" async></script>
+  <link rel="stylesheet" href="style.css?v=leaderboard">
+  <script id="telegram-web-app" src="https://telegram.org/js/telegram-web-app.js?65" defer></script>
   <script src="playtime.js?v=1" defer></script>
   <script src="models.js?v=bride-chase" defer></script>
   <script src="gallery.js?v=collection-viewer" defer></script>
   <script src="progress.js?v=collection" defer></script>
+  <script src="leaderboard.js?v=1" defer></script>
   <script src="scene.js?v=bride-landing" defer></script>
   <script src="highway-depth.js?v=campus-decor" defer></script>
   <script src="highway-campus.js?v=night-drive" defer></script>
@@ -19,8 +20,8 @@
   <script src="highway.js?v=nitro-prompt" defer></script>
   <script src="campus-dorm.js?v=quiz-difficulty" defer></script>
   <script src="campus-interior.js?v=quiz-difficulty" defer></script>
-  <script src="campus-quiz.js?v=quiz-difficulty" defer></script>
-  <script src="game.js?v=public-release" defer></script>
+  <script src="campus-quiz.js?v=leaderboard" defer></script>
+  <script src="game.js?v=leaderboard" defer></script>
 </head>
 <body>
   <main class="shell">
@@ -77,6 +78,7 @@
           </button>
           <button id="menu-story" class="secondary wedding-secondary" type="button" aria-haspopup="dialog">ПРЕДЫСТОРИЯ</button>
           <button id="menu-collection" class="secondary wedding-secondary" type="button" aria-haspopup="dialog" disabled>КОЛЛЕКЦИЯ КАРТИН</button>
+          <button id="menu-leaderboard" class="secondary wedding-secondary" type="button" aria-haspopup="dialog">Рейтинг</button>
           <div class="menu-extras">
             <button id="menu-ost" class="secondary wedding-secondary" type="button" aria-haspopup="dialog" disabled>OST (МУЗЫКА ИЗ ИГРЫ)</button>
             <button id="menu-settings" class="secondary wedding-secondary" type="button" aria-haspopup="dialog" disabled>НАСТРОЙКИ</button>
@@ -318,6 +320,29 @@
 
     <div id="campus-ending" class="campus-ending" role="status" hidden>ПРИДЕТСЯ ЖЕНИТЬСЯ</div>
   </main>
+  <dialog id="player-nickname" class="wedding-dialog wedding-panel" aria-labelledby="player-nickname-title">
+    <h2 id="player-nickname-title" class="wedding-heading">Введи ник</h2>
+    <form id="player-nickname-form">
+      <label for="player-nickname-input">Этот ник увидят в рейтинге</label>
+      <input id="player-nickname-input" type="text" maxlength="32" autocomplete="off" enterkeyhint="go" required>
+      <button class="primary wedding-primary" type="submit">Сохранить</button>
+    </form>
+    <p id="player-nickname-status" role="status" hidden></p>
+    <button id="player-profile-retry" class="secondary wedding-secondary" type="button" hidden>Повторить</button>
+  </dialog>
+  <dialog id="leaderboard" class="wedding-dialog wedding-panel" aria-labelledby="leaderboard-title">
+    <header class="dialog-heading">
+      <h2 id="leaderboard-title" class="wedding-heading">Рейтинг</h2>
+      <form method="dialog"><button class="icon-btn dialog-close" aria-label="Закрыть рейтинг" type="submit" autofocus>×</button></form>
+    </header>
+    <div class="leaderboard-scroll">
+      <table id="leaderboard-table" aria-labelledby="leaderboard-title" hidden>
+        <thead><tr><th scope="col">Ник</th><th scope="col">Сексы с Иришкой</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p id="leaderboard-status" role="status" hidden></p>
+    </div>
+  </dialog>
   <dialog id="story" class="wedding-dialog wedding-panel" aria-labelledby="story-title">
     <header class="dialog-heading">
       <h2 id="story-title" class="wedding-heading">ПРЕДЫСТОРИЯ</h2>

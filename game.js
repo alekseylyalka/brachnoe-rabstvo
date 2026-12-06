@@ -174,6 +174,7 @@
     }
   });
   const collection = WeddingGallery.display(ui.collection,progress);
+  const leaderboard = new WeddingLeaderboard({readLocal,writeLocal});
   let runReward = null;
   const paintingExposure = new Map();
   let previousPaintingFrame = -Infinity;
@@ -871,7 +872,7 @@
   }
 
   async function begin(fromGarden = false) {
-    if (!canPlay()) return;
+    if (!canPlay() || !leaderboard.ready) return;
     const ticket = ++processTicket;
     pauseMusic();
     if (audio.error) audio.load();
@@ -1731,6 +1732,7 @@
     playDormTrombone,
     fadeMusic:level=>mixMusic(0,0,.74*level),
     debit:amount=>changeCapital(-amount),
+    recordScore:score=>leaderboard.record(score),
     reward:() => (runReward ??= progress.developerReward()),
     restart:async ()=>{
       driveFade.classList.add("black","instant");
@@ -1968,7 +1970,7 @@
   }
 
   function startFromMenu() {
-    if (mode !== "menu") return;
+    if (mode !== "menu" || !leaderboard.ready) return;
     updateReleaseMenu();
     if (canPlay()) ui.warning.showModal();
     else ui.beta.showModal();
@@ -2116,7 +2118,7 @@
   const keys = {ArrowLeft:"left",KeyA:"left",ArrowRight:"right",KeyD:"right",ArrowUp:"up",KeyW:"up",ArrowDown:"down",KeyS:"down"};
   window.addEventListener("keydown",event => {
     if (ui.beta.open || ui.warning.open || ui.difficulty.open || ui.story.open || ui.ost.open ||
-        ui.settings.open || ui.collection.open ||
+        ui.settings.open || ui.collection.open || leaderboard.dialog.open || !leaderboard.ready ||
         event.target.closest?.("input") || event.altKey || event.ctrlKey || event.metaKey) return;
     if (mode === "driving") {
       drive.keydown(event);
