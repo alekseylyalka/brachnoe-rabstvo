@@ -820,7 +820,6 @@ kbd { font-family: inherit; min-width: 24px; height: 24px; padding: 0 5px; displ
   background: #28151c; color: var(--wedding-text); font: inherit; font-size: 1rem;
 }
 #player-nickname-status, #leaderboard-status { margin: 12px 0 0 }
-#player-profile-retry { width: 100%; margin-top: 12px }
 .leaderboard-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain }
 #leaderboard-table { width: 100%; table-layout: fixed; border-collapse: collapse }
 #leaderboard-table :is(th,td) { padding: 8px 4px; border-bottom: 1px solid #b87f6155; text-align: left }

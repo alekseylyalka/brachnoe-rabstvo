@@ -13,13 +13,11 @@ window.WeddingLeaderboard = class WeddingLeaderboard {
     this.table = byId("leaderboard-table");
     this.status = byId("leaderboard-status");
     this.prompt = byId("player-nickname");
-    this.title = byId("player-nickname-title");
     this.form = byId("player-nickname-form");
     this.input = byId("player-nickname-input");
-    this.saveButton = this.form.querySelector("button");
     this.promptStatus = byId("player-nickname-status");
-    this.retry = byId("player-profile-retry");
-    this.initData = window.Telegram?.WebApp?.initData;
+    const launch = new URLSearchParams(location.hash.slice(1));
+    this.initData = window.Telegram?.WebApp?.initData || launch.get("tgWebAppData") || "";
     this.score = 0;
     this.syncedScore = 0;
 
@@ -33,38 +31,45 @@ window.WeddingLeaderboard = class WeddingLeaderboard {
     this.form.addEventListener("submit",event => {
       event.preventDefault();
       const nickname = this.input.value.trim();
-      if (!nickname) {
-        this.showStatus(this.promptStatus,"Введи ник.");
+      if (!nickname || nickname.length > 32 || /[\p{Cc}\p{Bidi_Control}\u2028\u2029]/u.test(nickname)) {
+        this.showStatus(this.promptStatus,"Введи ник длиной до 32 символов без переносов строк.");
         this.input.focus();
         return;
       }
-      this.syncProfile(nickname);
+      this.nickname = nickname;
+      this.saveLocal();
+      this.finishEntry();
+      this.syncProfile();
     });
-    this.retry.addEventListener("click",() => this.syncProfile());
 
-    if (!this.initData && !new URLSearchParams(location.hash.slice(1)).has("tgWebAppData")) {
+    if (!this.initData && !launch.has("tgWebAppData") && !launch.has("tgWebAppPlatform")) {
       this.setReady(true);
       return;
     }
     const params = new URLSearchParams(this.initData);
     let player;
     try { player = JSON.parse(params.get("user")); } catch { /* The server also validates the signed data. */ }
-    if (!params.has("signature") || !Number.isSafeInteger(player?.id) || player.id <= 0) {
-      this.setReady(false);
-      this.showPrompt(false,"Открой игру заново через бота в Telegram.");
-      return;
-    }
-
-    this.storageKey = `leaderboard-${player.id}`;
+    const hasPlayer = Number.isSafeInteger(player?.id) && player.id > 0;
+    this.storageKey = hasPlayer ? `leaderboard-${player.id}` : "leaderboard-device";
+    this.canSync = hasPlayer && params.has("signature");
     const saved = this.readLocal(this.storageKey,null);
     this.mergeLocalScore(saved);
-    this.setReady(saved?.registered === true);
+    this.registered = saved?.registered === true;
+    this.nickname = typeof saved?.nickname === "string" ? saved.nickname : undefined;
+    this.setReady(this.registered || Boolean(this.nickname));
+    if (!this.ready) {
+      if (this.canSync) {
+        this.entryTimeout = setTimeout(() => this.showNickname(),2500);
+      } else {
+        this.showNickname();
+      }
+    }
     this.syncProfile();
 
     const resume = () => {
       if (document.hidden) return;
       this.mergeLocalScore(this.readLocal(this.storageKey,null));
-      if (!this.retry.hidden || this.score > this.syncedScore) this.syncProfile();
+      if ((!this.registered && this.nickname) || this.score > this.syncedScore) this.syncProfile();
       if (this.dialog.open) this.refresh();
     };
     window.addEventListener("online",resume);
@@ -82,12 +87,14 @@ window.WeddingLeaderboard = class WeddingLeaderboard {
     element.hidden = !message;
   }
 
-  showPrompt(needsNickname,message = "",canRetry = false) {
-    this.title.textContent = needsNickname ? "Введи ник" : "Подключение к Telegram";
-    this.form.hidden = !needsNickname;
-    this.retry.hidden = !canRetry;
-    this.showStatus(this.promptStatus,message);
-    if (!this.prompt.open) this.prompt.showModal();
+  showNickname() {
+    if (!this.ready && !this.prompt.open) this.prompt.showModal();
+  }
+
+  finishEntry() {
+    clearTimeout(this.entryTimeout);
+    this.setReady(true);
+    if (this.prompt.open) this.prompt.close();
   }
 
   async request(path,fields) {
@@ -110,7 +117,7 @@ window.WeddingLeaderboard = class WeddingLeaderboard {
 
   saveLocal() {
     this.mergeLocalScore(this.readLocal(this.storageKey,null));
-    this.writeLocal(this.storageKey,{registered:this.ready,score:this.score});
+    this.writeLocal(this.storageKey,{registered:this.registered,nickname:this.nickname,score:this.score});
   }
 
   mergeLocalScore(saved) {
@@ -124,41 +131,33 @@ window.WeddingLeaderboard = class WeddingLeaderboard {
     this.syncProfile();
   }
 
-  async syncProfile(nickname) {
-    if (this.syncing) return;
+  async syncProfile() {
+    if (!this.canSync || this.syncing) return;
+    const nickname = this.registered ? undefined : this.nickname;
     this.syncing = true;
-    this.saveButton.disabled = this.input.disabled = this.retry.disabled = true;
-    if (this.prompt.open) this.showStatus(this.promptStatus,nickname === undefined ? "Подключаемся…" : "Сохраняем…");
-    let synced = false;
+    let updated = false;
     try {
       const profile = await this.request("/game-profile",{nickname,score:this.score});
       if (profile === null) {
-        this.setReady(false);
-        this.saveLocal();
-        this.showPrompt(true);
+        this.showNickname();
         return;
       }
-      this.setReady(true);
+      if (!Number.isSafeInteger(profile?.score) || profile.score < 0) throw new Error("Invalid game profile");
+      this.registered = true;
       this.syncedScore = profile.score;
       this.score = Math.max(this.score,profile.score);
       this.saveLocal();
-      if (this.prompt.open) this.prompt.close();
+      this.finishEntry();
       if (this.dialog.open) this.refresh();
-      synced = true;
+      updated = true;
     } catch (error) {
-      if (this.ready) return;
-      if (error.status === 403) {
-        this.showPrompt(false,"Открой игру заново через бота в Telegram.");
-      } else if (nickname !== undefined) {
-        this.showPrompt(true,error.status === 400 ? "Введи ник длиной до 32 символов без переносов строк." : "Не удалось сохранить ник. Попробуй ещё раз.");
-      } else {
-        this.showPrompt(false,"Не удалось подключиться. Попробуй ещё раз.",true);
-      }
+      if (error.status === 403) this.canSync = false;
+      this.showNickname();
     } finally {
+      clearTimeout(this.entryTimeout);
       this.syncing = false;
-      this.saveButton.disabled = this.input.disabled = this.retry.disabled = false;
-      if (this.prompt.open && !this.form.hidden) this.input.focus({preventScroll:true});
-      if (synced && this.score > this.syncedScore) this.syncProfile();
+      const newNickname = !this.registered && this.nickname && this.nickname !== nickname;
+      if (newNickname || updated && this.score > this.syncedScore) this.syncProfile();
     }
   }
 
@@ -166,6 +165,10 @@ window.WeddingLeaderboard = class WeddingLeaderboard {
     if (this.loading) return;
     if (!this.storageKey) {
       this.showStatus(this.status,"Рейтинг доступен при запуске игры через бота в Telegram.");
+      return;
+    }
+    if (!this.canSync) {
+      this.showStatus(this.status,"Рейтинг доступен после подтверждения аккаунта Telegram.");
       return;
     }
     this.loading = true;
